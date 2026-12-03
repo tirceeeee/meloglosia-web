@@ -473,24 +473,39 @@ $("mic").onclick = async () => {
     $("msg").textContent = "No se ha podido usar el micrófono (" + e.name + "). Revisa el permiso del navegador.";
   }
 };
-/* MP3 u otro audio: suena por los altavoces y la web lo escucha como si fuera el microfono */
+/* MP3, MP4 u otro archivo: solo se usa su audio. Suena por los altavoces y la web lo escucha como si fuera el microfono */
+const isMedia = f => /^(audio|video)\//.test(f.type) || /\.(mp3|wav|m4a|ogg|mp4|mov|webm)$/i.test(f.name);
 async function playFile(f) {
   if (!f) return;
   stopAll();
   const mine = session;
-  try {
-    setup();
+  const done = () => { if (mine === session) { stopAll(); $("msg").textContent = "Fin del archivo."; } };
+  const playing = () => go($("filebtn"), "Sonando el audio de " + f.name + ". Con canciones completas el resultado es aproximado.");
+  setup();
+  try {                                   /* 1: se descodifica el audio entero (MP3, WAV, y MP4 con audio AAC) */
     const data = await ctx.decodeAudioData(await f.arrayBuffer());
     if (mine !== session) return;
     const src = ctx.createBufferSource();
     src.buffer = data;
     src.connect(input); src.connect(ctx.destination);
-    src.onended = () => { if (mine === session) { stopAll(); $("msg").textContent = "Fin del archivo."; } };
+    src.onended = done;
     src.start();
     cleanup.push(() => { src.onended = null; src.stop(); src.disconnect(); });
-    go($("filebtn"), "Sonando: " + f.name + ". Con canciones completas el resultado es aproximado.");
+    playing();
+    return;
+  } catch (err) { /* algunos videos no se pueden descodificar asi: se prueba reproduciendolos */ }
+  try {                                   /* 2: se reproduce el archivo (sin imagen) y se toma su sonido */
+    const url = URL.createObjectURL(f), el = document.createElement("video");
+    el.src = url; el.playsInline = true;
+    const src = ctx.createMediaElementSource(el);
+    src.connect(input); src.connect(ctx.destination);
+    el.onended = done;
+    await el.play();
+    if (mine !== session) { el.pause(); return; }
+    cleanup.push(() => { el.onended = null; el.pause(); src.disconnect(); URL.revokeObjectURL(url); });
+    playing();
   } catch (err) {
-    $("msg").textContent = "No se ha podido leer ese archivo de audio.";
+    $("msg").textContent = "No se ha podido leer el audio de ese archivo.";
   }
 }
 $("file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; playFile(f); };
@@ -500,8 +515,8 @@ $("stage").addEventListener("dragleave", () => $("stage").classList.remove("drop
 $("stage").addEventListener("drop", e => {
   e.preventDefault();
   $("stage").classList.remove("drop");
-  const f = [...e.dataTransfer.files].find(x => x.type.startsWith("audio/") || /\.(mp3|wav|m4a|ogg)$/i.test(x.name));
-  if (f) playFile(f); else $("msg").textContent = "Eso no parece un archivo de audio.";
+  const f = [...e.dataTransfer.files].find(isMedia);
+  if (f) playFile(f); else $("msg").textContent = "Eso no parece un archivo de audio o vídeo.";
 });
 /* [nota MIDI, duracion s, volumen, silencio despues] */
 const DEMO = [[60,.45,.12,.05],[62,.45,.18,.05],[64,.45,.28,.05],[65,.45,.4,.05],[67,.9,.55,.2],[69,.3,.3,.04],[71,.3,.3,.04],[72,1.6,.5,.25],

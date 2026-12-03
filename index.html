@@ -10,7 +10,7 @@
 <h1>MELOGLOSIA · en directo</h1>
 <div class="bar">
   <button id="mic">Micrófono</button>
-  <label class="file" id="filebtn">Subir MP3 (sin micrófono)<input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg"></label>
+  <label class="file" id="filebtn">Subir MP3 o MP4 (sin micrófono)<input id="file" type="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.mp4,.mov,.webm"></label>
   <button id="demo">Melodía de prueba</button>
   <button id="visual">Prueba visual (uniones)</button>
   <button id="stop">Parar</button>
@@ -50,7 +50,7 @@
     <feMerge><feMergeNode in="goo"/><feMergeNode in="grainIn"/></feMerge>
   </filter>
 </svg>
-<div id="stage"><canvas id="cv"></canvas><div id="hint">Las notas se escribirán aquí, de izquierda a derecha.<br>También puedes arrastrar aquí un MP3.</div></div>
+<div id="stage"><canvas id="cv"></canvas><div id="hint">Las notas se escribirán aquí, de izquierda a derecha.<br>También puedes arrastrar aquí un MP3 o un MP4.</div></div>
 <div id="read">
   <div><span>Nota que suena · frecuencia</span><b id="rNote">–</b></div>
   <div><span>Intensidad → peso</span><b id="rWght">–</b></div>
