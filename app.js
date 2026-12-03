@@ -162,7 +162,7 @@ function judge(now) {
 const PALETTES = {
   alegre: [["#ffd23f", "#ff4f9a"], ["#ff7a1f", "#ffe24a"], ["#ffb0c6", "#ff6a1f"], ["#ffe14d", "#ff3d7f"]],
   triste: [["#86d2c4", "#1d86aa"], ["#aab3f2", "#3557d4"], ["#7fc7b0", "#2a7f9c"], ["#f3b4cb", "#2f8fc4"]],
-  tensa:  [["#ff3d6e", "#ffc928"], ["#ff5a1f", "#14a3a0"], ["#ff2f8e", "#3c3cd0"], ["#e8f04a", "#ff2f5a"]],
+  tensa:  [["#ff2f5a", "#ff9ab5"], ["#e0115f", "#ff6a3d"], ["#ff2f8e", "#a8102f"], ["#ff4040", "#ff2fa8"]],   /* rojos y fucsias, sin azules */
   neutra: [["#f4a6c0", "#1f9bb5"], ["#a7d8c7", "#ff5a3c"]]
 };
 const INK = "#1d1b1e";
