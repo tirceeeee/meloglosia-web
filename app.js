@@ -70,7 +70,7 @@ function makeNote(midi, level, now) {
   if (lastOnset && now - lastOnset > 90) tempoWidth = 75 + 50 * clamp((now - lastOnset - 180) / 1100, 0, 1);
   lastOnset = now;
   const o = {name: NOTES[n] + "." + REG[r], midi, label: NOTES[n].toUpperCase() + (alt > 0 ? "♯" : alt < 0 ? "♭" : "") + " " + REG_ES[REG[r]],
-             x: cursor, y: 330 + (20 - (r * 7 + n)) * 68, s: 1, t0: now, L: 0, level, kind: null, seed: Math.floor(Math.random() * 1000), ax: 0.25 + Math.random() * 0.5, ay: 0.3 + Math.random() * 0.4, loud: level, prev: null, hz: freqOf(midi),
+             x: cursor, y: 330 + (20 - (r * 7 + n)) * 68, s: 1, t0: now, L: 0, level, kind: null, seed: n + r, ax: 0.35 + 0.3 * ((n * 7 + r * 3) % 10) / 10, ay: 0.6 - 0.2 * ((n * 3 + r * 5) % 10) / 10,   /* misma mancha que en FontLab y Figma */ loud: level, prev: null, hz: freqOf(midi),
              wdth: tempoWidth, wght: 100 + 800 * level, expn: 1000 * level, alt: 0, altTarget: alt};
   return o;
 }

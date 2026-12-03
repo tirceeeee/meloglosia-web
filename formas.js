@@ -89,7 +89,7 @@ const BLOCK = {
   low:  {wght: 250, expn: 450, grow: 5,  close: 18, round: 22},
   mid:  {wght: 550, expn: 650, grow: 8,  close: 18, round: 22},
   high: {wght: 900, expn: 1000, grow: 14, close: 20, round: 24},
-  box: [470, 440],            /* tamano del bloque, en unidades del glifo */
+  box: [450, 450],            /* tamano del bloque (igual que en Figma) */
   q: 0.3                      /* resolucion de calculo: pixeles por unidad */
 };
 const blockBase = {}, blockCache = new Map();
@@ -135,19 +135,23 @@ function blockPolys(name, wdth, wght, expn, alt, L) {
   const st = BLOCK[name.split(".")[1]];
   if (!blockBase[name]) {                          /* tamano del glifo sin variar: fija la escala */
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    for (const pl of outline(name, 115, st.wght, st.expn, 0).map(flatten)) for (const [x, y] of pl) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    for (const pl of clean(outline(name, 115, st.wght, st.expn, 0).map(flatten), 65)) for (const [x, y] of pl) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     blockBase[name] = {cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, ax: BLOCK.box[0] / (x1 - x0), ay: BLOCK.box[1] / (y1 - y0)};
   }
   /* las variables de la web, llevadas al rango de la version 2 */
-  const w2 = clamp(wdth + 15, 75, 160), g2 = clamp(st.wght + (wght - 400) * 0.6, 100, 900), e2 = clamp(st.expn + (expn - 500) * 0.6, 0, 1000);
+  /* las variables de la web llevadas a las variantes de Figma (version 2):
+     estrecho 80 / ancho 145, fino -300 / grueso +300, contraido 0 / expandido 1000 */
+  const w2 = 115 + (wdth - 100) * (wdth < 100 ? 1.4 : 1.2);
+  const g2 = clamp(st.wght + (wght - 400) * (wght < 400 ? 1 : 0.6), 100, 900);
+  const e2 = expn < 500 ? st.expn * expn / 500 : st.expn + (1000 - st.expn) * (expn - 500) / 500;
   const key = [name, Math.round(w2), Math.round(g2 / 20), Math.round(e2 / 20), Math.round(alt * 12), Math.round(L / 12)].join("|");
   if (blockCache.has(key)) return blockCache.get(key);
   const b = blockBase[name], q = BLOCK.q;
-  let polys = outline(name, w2, g2, e2, alt).map(flatten);
+  let polys = clean(outline(name, w2, g2, e2, alt).map(flatten), 65);   /* misma limpieza que en Figma */
   let x0 = 1e9, x1 = -1e9;
   for (const pl of polys) for (const [x] of pl) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
   const cut = x0 + D[name].cut * (x1 - x0);
-  polys = polys.map(pl => pl.map(([x, y]) => [b.cx + (x - b.cx) * b.ax + (x > cut ? L : 0), b.cy + (y - b.cy) * b.ay]));
+  polys = polys.map(pl => pl.map(([x, y]) => [b.cx + (x + (x > cut ? L : 0) - b.cx) * b.ax, b.cy + (y - b.cy) * b.ay]));
   let X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9;
   for (const pl of polys) for (const [x, y] of pl) { X0 = Math.min(X0, x); X1 = Math.max(X1, x); Y0 = Math.min(Y0, y); Y1 = Math.max(Y1, y); }
   const k = q, m = Math.ceil((st.grow + st.close + st.round) * k * 2.2) + 4;   /* margen en pixeles */
