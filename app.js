@@ -19,15 +19,20 @@ let prof = PROFILES.general;
 const $ = i => document.getElementById(i);
 
 /* duracion sin fin: todo lo que esta a la derecha del corte se desplaza L */
+/* version 1: tus formas (lava); version 2: bloques. Todo lo demas funciona igual */
+const formStyle = () => $("forms") ? $("forms").value : "1";
 function build(note) {
-  const polys = clean(outline(note.name, note.wdth, note.wght, note.expn, note.alt).map(flatten), +$("clean").value);
+  const v2 = formStyle() === "2";
+  const polys = v2 ? blockPolys(note.name, note.wdth, note.wght, note.expn, note.alt, note.L)
+                   : clean(outline(note.name, note.wdth, note.wght, note.expn, note.alt).map(flatten), +$("clean").value);
+  const L = v2 ? 0 : note.L;                     /* en la version 2 el alargamiento ya va dentro del bloque */
   let x0 = 1e9, x1 = -1e9;
   for (const pl of polys) for (const p of pl) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
-  const cut = x0 + D[note.name].cut * (x1 - x0);
+  const cut = v2 ? 1e9 : x0 + D[note.name].cut * (x1 - x0);
   const path = new Path2D();
   for (const pl of polys) {
     pl.forEach(([x, y], i) => {
-      const px = (x > cut ? x + note.L : x) - x0;
+      const px = (x > cut ? x + L : x) - x0;
       i ? path.lineTo(px, y) : path.moveTo(px, y);
     });
     path.closePath();
@@ -35,15 +40,16 @@ function build(note) {
   /* alto de la tinta en cada lado del glifo: ahi se apoyan las uniones */
   const side = (lo, hi) => {
     let a = 1e9, b = -1e9;
-    for (const pl of polys) for (const [x, y] of pl) { const px = (x > cut ? x + note.L : x) - x0; if (px >= lo && px <= hi) { a = Math.min(a, y); b = Math.max(b, y); } }
+    for (const pl of polys) for (const [x, y] of pl) { const px = (x > cut ? x + L : x) - x0; if (px >= lo && px <= hi) { a = Math.min(a, y); b = Math.max(b, y); } }
     return [a, b];
   };
   const edge = (x1 - x0) * 0.22;
   [note.top, note.bot] = side(-1e9, 1e9);
   note.inSide = side(0, edge);
-  note.outSide = side(x1 - x0 + note.L - edge, 1e9);
+  note.outSide = side(x1 - x0 + L - edge, 1e9);
   note.path = path;
-  note.width = x1 - x0 + note.L;
+  note.rule = v2 ? "evenodd" : "nonzero";      /* los bloques tienen agujeros */
+  note.width = x1 - x0 + L;
 }
 
 /* ---------- escena ---------- */
@@ -658,7 +664,7 @@ function link(a, b) {
 function fillGlyph(o) {
   const [baseColor, spot] = colorsOf(o);
   g.fillStyle = baseColor;
-  g.fill(o.path, "nonzero");
+  g.fill(o.path, o.rule || "nonzero");
   if (!o.kind) return;
   const h = o.bot - o.top, cx = o.width * o.ax, cy = o.top + h * o.ay;
   const glow = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(h, Math.min(o.width, 700)) * 0.42);
@@ -666,7 +672,7 @@ function fillGlyph(o) {
   glow.addColorStop(0.45, spot + "cc");
   glow.addColorStop(1, spot + "00");
   g.fillStyle = glow;
-  g.fill(o.path, "nonzero");
+  g.fill(o.path, o.rule || "nonzero");
 }
 const cv = $("cv"), g = cv.getContext("2d");
 function draw(dt) {
@@ -707,7 +713,8 @@ function setMode(m) {
   $("mOne").classList.toggle("sel", m === "one");
   $("mMany").classList.toggle("sel", m === "many");
 }
-$("clean").oninput = () => notes.forEach(build);       /* tambien limpia lo ya escrito */
+$("clean").oninput = () => notes.forEach(build);
+$("forms").onchange = () => notes.forEach(build);   /* cambia tambien lo ya escrito */       /* tambien limpia lo ya escrito */
 $("mOne").onclick = () => setMode("one");
 $("mMany").onclick = () => setMode("many");
 function tuneFilters() {

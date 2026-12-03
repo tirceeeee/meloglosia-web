@@ -81,3 +81,93 @@ function clean(polys, amount) {
   const sigma = amount * 0.92 * clamp((x1 - x0) / 584, 0.6, 1.2);
   return polys.map(pl => soften(pl, sigma));
 }
+
+/* ---------- version 2: bloques ----------
+   La misma forma, mas gruesa, encajada en una caja casi cuadrada, con los huecos
+   pequenos cerrados y los bordes muy redondeados (igual que en Figma, version 2). */
+const BLOCK = {
+  low:  {wght: 250, expn: 450, grow: 5,  close: 18, round: 22},
+  mid:  {wght: 550, expn: 650, grow: 8,  close: 18, round: 22},
+  high: {wght: 900, expn: 1000, grow: 14, close: 20, round: 24},
+  box: [470, 440],            /* tamano del bloque, en unidades del glifo */
+  q: 0.3                      /* resolucion de calculo: pixeles por unidad */
+};
+const blockBase = {}, blockCache = new Map();
+/* difuminado rapido (tres pasadas de caja ~ gaussiano) sobre una matriz de 0..1 */
+function boxBlur(a, W, H, sigma) {
+  const r = Math.max(1, Math.round(sigma * 0.9)), tmp = new Float32Array(a.length);
+  let src = a, dst = tmp;
+  for (let pass = 0; pass < 3; pass++) {
+    for (let j = 0; j < H; j++) {                       /* horizontal */
+      let acc = 0, row = j * W;
+      for (let i = -r; i <= r; i++) acc += src[row + Math.min(W - 1, Math.max(0, i))];
+      for (let i = 0; i < W; i++) { dst[row + i] = acc / (2 * r + 1); acc += src[row + Math.min(W - 1, i + r + 1)] - src[row + Math.max(0, i - r)]; }
+    }
+    [src, dst] = [dst, src];
+    for (let i = 0; i < W; i++) {                       /* vertical */
+      let acc = 0;
+      for (let j = -r; j <= r; j++) acc += src[Math.min(H - 1, Math.max(0, j)) * W + i];
+      for (let j = 0; j < H; j++) { dst[j * W + i] = acc / (2 * r + 1); acc += src[Math.min(H - 1, j + r + 1) * W + i] - src[Math.max(0, j - r) * W + i]; }
+    }
+    [src, dst] = [dst, src];
+  }
+  return src === a ? Float32Array.from(src) : src;
+}
+const cutAt = (a, lv) => { for (let i = 0; i < a.length; i++) a[i] = a[i] > lv ? 1 : 0; return a; };
+function blockTrace(a, W, H) {
+  const v = (i, j) => a[j * W + i], L = 0.5, pt = {}, link = {};
+  const hk = (i, j) => { const k = "h" + i + "," + j; if (!(k in pt)) { const p = v(i, j), q = v(i + 1, j); pt[k] = [i + (L - p) / (q - p), j]; } return k; };
+  const vk = (i, j) => { const k = "v" + i + "," + j; if (!(k in pt)) { const p = v(i, j), q = v(i, j + 1); pt[k] = [i, j + (L - p) / (q - p)]; } return k; };
+  const seg = (p, q) => { (link[p] = link[p] || []).push(q); (link[q] = link[q] || []).push(p); };
+  for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) {
+    const code = (v(i, j) > L) * 8 + (v(i + 1, j) > L) * 4 + (v(i + 1, j + 1) > L) * 2 + (v(i, j + 1) > L);
+    if (!code || code === 15) continue;
+    const t = () => hk(i, j), r = () => vk(i + 1, j), b = () => hk(i, j + 1), l = () => vk(i, j);
+    switch (code) { case 1: case 14: seg(l(), b()); break; case 2: case 13: seg(b(), r()); break; case 3: case 12: seg(l(), r()); break; case 4: case 11: seg(t(), r()); break; case 6: case 9: seg(t(), b()); break; case 7: case 8: seg(l(), t()); break; case 5: seg(l(), t()); seg(b(), r()); break; case 10: seg(t(), r()); seg(l(), b()); break; }
+  }
+  const used = new Set(), loops = [];
+  for (const s in link) { if (used.has(s)) continue; const loop = []; let prev = null, cur = s; while (cur && !used.has(cur)) { used.add(cur); loop.push(pt[cur]); const nx = link[cur].find(n => n !== prev && !used.has(n)); prev = cur; cur = nx; } if (loop.length > 6) loops.push(loop); }
+  return loops;
+}
+const blockCanvas = document.createElement("canvas"), blockCtx = blockCanvas.getContext("2d", {willReadFrequently: true});
+/* poligonos del bloque, ya con el alargamiento L incluido */
+function blockPolys(name, wdth, wght, expn, alt, L) {
+  const st = BLOCK[name.split(".")[1]];
+  if (!blockBase[name]) {                          /* tamano del glifo sin variar: fija la escala */
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const pl of outline(name, 115, st.wght, st.expn, 0).map(flatten)) for (const [x, y] of pl) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    blockBase[name] = {cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, ax: BLOCK.box[0] / (x1 - x0), ay: BLOCK.box[1] / (y1 - y0)};
+  }
+  /* las variables de la web, llevadas al rango de la version 2 */
+  const w2 = clamp(wdth + 15, 75, 160), g2 = clamp(st.wght + (wght - 400) * 0.6, 100, 900), e2 = clamp(st.expn + (expn - 500) * 0.6, 0, 1000);
+  const key = [name, Math.round(w2), Math.round(g2 / 20), Math.round(e2 / 20), Math.round(alt * 12), Math.round(L / 12)].join("|");
+  if (blockCache.has(key)) return blockCache.get(key);
+  const b = blockBase[name], q = BLOCK.q;
+  let polys = outline(name, w2, g2, e2, alt).map(flatten);
+  let x0 = 1e9, x1 = -1e9;
+  for (const pl of polys) for (const [x] of pl) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+  const cut = x0 + D[name].cut * (x1 - x0);
+  polys = polys.map(pl => pl.map(([x, y]) => [b.cx + (x - b.cx) * b.ax + (x > cut ? L : 0), b.cy + (y - b.cy) * b.ay]));
+  let X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9;
+  for (const pl of polys) for (const [x, y] of pl) { X0 = Math.min(X0, x); X1 = Math.max(X1, x); Y0 = Math.min(Y0, y); Y1 = Math.max(Y1, y); }
+  const k = q, m = Math.ceil((st.grow + st.close + st.round) * k * 2.2) + 4;   /* margen en pixeles */
+  const W = Math.ceil((X1 - X0) * q + 2 * m), H = Math.ceil((Y1 - Y0) * q + 2 * m);
+  blockCanvas.width = W; blockCanvas.height = H;
+  const x = blockCtx;
+  x.fillStyle = "#fff"; x.setTransform(q, 0, 0, q, m - X0 * q, m - Y0 * q);
+  x.beginPath();
+  for (const pl of polys) { pl.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.closePath(); }
+  x.fill("nonzero"); x.setTransform(1, 0, 0, 1, 0, 0);
+  const px = x.getImageData(0, 0, W, H).data;
+  let a = new Float32Array(W * H);
+  for (let i = 0; i < a.length; i++) a[i] = px[i * 4 + 3] / 255;
+  a = cutAt(boxBlur(a, W, H, st.grow * k), 30 / 255);                /* engorda */
+  a = cutAt(boxBlur(a, W, H, st.close * k), 20 / 255);               /* cierra huecos pequenos */
+  a = cutAt(boxBlur(a, W, H, st.close * k), 235 / 255);
+  a = cutAt(boxBlur(a, W, H, st.round * k), 0.5);                    /* redondea */
+  a = boxBlur(a, W, H, st.round * k * 0.5);
+  const out = blockTrace(a, W, H).map(loop => loop.map(([u, v]) => [(u - m) / q + X0, (v - m) / q + Y0]));
+  if (blockCache.size > 400) blockCache.delete(blockCache.keys().next().value);
+  blockCache.set(key, out);
+  return out;
+}
