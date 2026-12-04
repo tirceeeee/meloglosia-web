@@ -61,6 +61,12 @@ const sounding = () => mode === "one" ? (current ? [current] : []) : [...voices.
 const right = o => o.x + o.width * o.s;
 const freqOf = midi => 440 * Math.pow(2, (midi - 69) / 12);
 
+/* altura en pantalla: la nota mas grave del instrumento abajo del todo y la mas aguda arriba, semitono a semitono */
+const midiOf = hz => 69 + 12 * Math.log2(hz / 440);
+function heightOf(midi) {
+  const lo = midiOf(prof.fmin), hi = midiOf(prof.fmax), t = clamp((midi - lo) / (hi - lo), 0, 1);
+  return 40 + (1 - t) * (WORLD_H - 80 - 526);
+}
 function makeNote(midi, level, now) {
   const semi = ((midi % 12) + 12) % 12, octave = Math.floor(midi / 12) - 1;
   const [n, alt] = ($("spell").value === "sharp" ? AS_SHARP : AS_FLAT)[semi];
@@ -70,7 +76,7 @@ function makeNote(midi, level, now) {
   if (lastOnset && now - lastOnset > 90) tempoWidth = 75 + 50 * clamp((now - lastOnset - 180) / 1100, 0, 1);
   lastOnset = now;
   const o = {name: NOTES[n] + "." + REG[r], midi, label: NOTES[n].toUpperCase() + (alt > 0 ? "♯" : alt < 0 ? "♭" : "") + " " + REG_ES[REG[r]],
-             x: cursor, y: 330 + (20 - (r * 7 + n)) * 68, s: 1, t0: now, L: 0, level, kind: null, seed: n + r, ax: 0.35 + 0.3 * ((n * 7 + r * 3) % 10) / 10, ay: 0.6 - 0.2 * ((n * 3 + r * 5) % 10) / 10,   /* misma mancha que en FontLab y Figma */ loud: level, prev: null, hz: freqOf(midi),
+             x: cursor, y: heightOf(midi), s: 1, t0: now, L: 0, level, kind: null, seed: n + r, ax: 0.35 + 0.3 * ((n * 7 + r * 3) % 10) / 10, ay: 0.6 - 0.2 * ((n * 3 + r * 5) % 10) / 10,   /* misma mancha que en FontLab y Figma */ loud: level, prev: null, hz: freqOf(midi),
              wdth: tempoWidth, wght: 100 + 800 * level, expn: 1000 * level, alt: 0, altTarget: alt};
   return o;
 }
