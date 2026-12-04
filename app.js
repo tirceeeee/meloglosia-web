@@ -452,7 +452,9 @@ function setup() {
   lowCut = ctx.createBiquadFilter(); lowCut.type = "highpass";
   highCut = ctx.createBiquadFilter(); highCut.type = "lowpass";
   lowCut.connect(highCut); highCut.connect(analyser);
-  input = lowCut;
+  const tap = ctx.createGain();            /* todo lo que entra pasa por aqui: se analiza y se graba */
+  tap.connect(lowCut); tap.connect(recInput());
+  input = tap;
   tuneFilters();
   env.peak = 0; env.low = 1; env.blocks = 0;
 }
@@ -462,10 +464,12 @@ function stopAll() {
   cleanup.splice(0).forEach(f => { try { f(); } catch (e) {} });
   endAll(performance.now());
   document.querySelectorAll(".on").forEach(b => b.classList.remove("on"));
+  if (rec.mr && rec.mr.state === "recording") rec.mr.pause();     /* los silencios entre fuentes no se graban */
 }
 function go(button, message) {
   running = true; lastT = performance.now(); lastEnd = 0; lastOnset = 0;
   resetMood();
+  recStart();
   button.classList.add("on");
   $("msg").textContent = message;
 }
@@ -638,7 +642,86 @@ function playMood(name) {
 }
 for (const name of Object.keys(MOODS)) $("p" + name).onclick = () => playMood(name);
 $("stop").onclick = () => { stopAll(); $("msg").textContent = "Parado."; };
-$("clear").onclick = () => { resetMood(); notes = []; current = null; voices.clear(); column = null; cursor = 120; camera = 0; lastEnd = 0; heard.midi = null; heard.count = 0; $("hint").style.display = ""; };
+$("clear").onclick = () => { recReset(); resetMood(); notes = []; current = null; voices.clear(); column = null; cursor = 120; camera = 0; lastEnd = 0; heard.midi = null; heard.count = 0; $("hint").style.display = ""; };
+
+/* ---------- guardar melodia: audio + imagen de los glifos ----------
+   Se graba todo lo que suena desde el ultimo «Borrar» (solo mientras hay una fuente activa).
+   «Guardar melodía» descarga el audio y un PNG con todos los glifos y sus uniones, como se ven en pantalla. */
+const rec = {dest: null, mr: null, chunks: [], type: ""};
+function recInput() {
+  if (!rec.dest || rec.dest.context !== ctx) rec.dest = ctx.createMediaStreamDestination();
+  return rec.dest;
+}
+function recStart() {
+  if (!window.MediaRecorder || !rec.dest) return;
+  if (rec.mr && rec.mr.state === "paused") { rec.mr.resume(); return; }
+  if (rec.mr && rec.mr.state === "recording") return;
+  const type = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+  const mr = new MediaRecorder(rec.dest.stream, type ? {mimeType: type} : {});
+  rec.chunks = []; rec.type = mr.mimeType || type || "audio/webm";
+  mr.ondataavailable = e => { if (e.data && e.data.size && rec.mr === mr) rec.chunks.push(e.data); };
+  mr.start(500);
+  rec.mr = mr;
+}
+function recReset() {
+  if (rec.mr) { const mr = rec.mr; rec.mr = null; try { mr.stop(); } catch (e) {} }
+  rec.chunks = [];
+  if (running) recStart();                  /* si algo sigue sonando, se empieza a grabar de nuevo */
+}
+function recAudio() {                       /* recoge lo grabado hasta ahora sin cortar la grabacion */
+  return new Promise(done => {
+    const mr = rec.mr;
+    if (!mr || mr.state === "inactive") return done(rec.chunks.length ? new Blob(rec.chunks, {type: rec.type}) : null);
+    const take = () => done(new Blob(rec.chunks, {type: rec.type}));
+    mr.addEventListener("dataavailable", () => setTimeout(take, 0), {once: true});
+    mr.requestData();
+  });
+}
+/* imagen con todos los glifos: se dibuja a mas resolucion y el filtro de lava se escala igual,
+   para que las notas se fundan como en la pantalla */
+function melodyImage() {
+  if (!notes.length) return null;
+  const x0 = Math.min(...notes.map(o => o.x)), x1 = Math.max(...notes.map(right));
+  const y0 = Math.min(...notes.map(o => o.y + o.top * o.s)), y1 = Math.max(...notes.map(o => o.y + o.bot * o.s));
+  const pad = 160, screenScale = (cv.clientHeight || 554) / WORLD_H;
+  const S = Math.min(0.5, 7000 / (x1 - x0 + 2 * pad));               /* px por unidad (ancho maximo 7000 px) */
+  const keep = {w: cv.style.width, h: cv.style.height, camera};
+  cv.style.width = Math.round((x1 - x0 + 2 * pad) * S) + "px"; cv.style.height = Math.round(WORLD_H * S) + "px";
+  camera = x0 - pad; draw(0);
+  const k = cv.width / cv.clientWidth * S, ratio = k / screenScale;
+  const lava = document.getElementById("lava"), f = lava.cloneNode(true);
+  f.id = "lavaSave";
+  f.querySelectorAll("feGaussianBlur").forEach(e => e.setAttribute("stdDeviation", parseFloat(e.getAttribute("stdDeviation")) * ratio));
+  f.querySelectorAll("feMorphology").forEach(e => e.setAttribute("radius", parseFloat(e.getAttribute("radius")) * ratio));
+  f.querySelectorAll("feTurbulence").forEach(e => e.setAttribute("baseFrequency", parseFloat(e.getAttribute("baseFrequency")) / ratio));
+  lava.parentNode.appendChild(f);
+  const full = document.createElement("canvas"); full.width = cv.width; full.height = cv.height;
+  const fx = full.getContext("2d");
+  fx.filter = "url(#lavaSave)"; fx.drawImage(cv, 0, 0); fx.filter = "none";
+  f.remove();
+  cv.style.width = keep.w; cv.style.height = keep.h; camera = keep.camera; draw(0);
+  const m = 120 * k, sy = Math.max(0, y0 * k - m), sh = Math.min(full.height - sy, (y1 - y0) * k + 2 * m);
+  const out = document.createElement("canvas"); out.width = full.width; out.height = Math.round(sh);
+  const ox = out.getContext("2d");
+  ox.fillStyle = "#efe8d8"; ox.fillRect(0, 0, out.width, out.height);
+  ox.drawImage(full, 0, sy, full.width, sh, 0, 0, full.width, sh);
+  return new Promise(done => out.toBlob(done, "image/png"));
+}
+function download(blob, name) {
+  const a = document.createElement("a"), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+$("save").onclick = async () => {
+  if (!notes.length && !rec.chunks.length) { $("msg").textContent = "Todavía no hay nada que guardar: haz sonar algo primero."; return; }
+  const d = new Date(), two = n => String(n).padStart(2, "0");
+  const name = "meloglosia_" + d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + "_" + two(d.getHours()) + "-" + two(d.getMinutes()) + "-" + two(d.getSeconds());
+  const [audio, image] = await Promise.all([recAudio(), melodyImage()]);
+  const ext = /ogg/.test(rec.type) ? "ogg" : /mp4/.test(rec.type) ? "m4a" : "webm";
+  if (image) download(image, name + "_glifos.png");
+  if (audio && audio.size) setTimeout(() => download(audio, name + "_audio." + ext), 300);
+  $("msg").textContent = "Guardado: " + [image && "imagen de los glifos", audio && audio.size && "audio"].filter(Boolean).join(" y ") + " (" + name + ").";
+};
 
 /* ---------- dibujo ---------- */
 const LINK = {close: 0.05, far: 1.5, waist: 0.38, thin: 0.03, cut: 3, inset: 40};   /* segundos y proporciones */
