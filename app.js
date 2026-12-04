@@ -19,8 +19,8 @@ let prof = PROFILES.general;
 const $ = i => document.getElementById(i);
 
 /* duracion sin fin: todo lo que esta a la derecha del corte se desplaza L */
-/* version 1: tus formas (lava); version 2: bloques. Todo lo demas funciona igual */
-const formStyle = () => $("forms") ? $("forms").value : "1";
+/* formas: los bloques de la version 2 (las mismas que en Figma y FontLab) */
+const formStyle = () => "2";
 function build(note) {
   const v2 = formStyle() === "2";
   const polys = v2 ? blockPolys(note.name, note.wdth, note.wght, note.expn, note.alt, note.L)
@@ -719,8 +719,6 @@ function setMode(m) {
   $("mOne").classList.toggle("sel", m === "one");
   $("mMany").classList.toggle("sel", m === "many");
 }
-$("clean").oninput = () => notes.forEach(build);
-$("forms").onchange = () => notes.forEach(build);   /* cambia tambien lo ya escrito */       /* tambien limpia lo ya escrito */
 $("mOne").onclick = () => setMode("one");
 $("mMany").onclick = () => setMode("many");
 function tuneFilters() {
