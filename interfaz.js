@@ -35,6 +35,7 @@
     mark();
   }
   setInterval(refresh, 150); refresh();
+  $("sens").addEventListener("input", refresh);        /* el color sigue al deslizador al instante */
 
   /* ---- tamaño: el diseño es de 1728 px de ancho; en pantallas mas estrechas se reduce todo en proporcion
      (los margenes y la fila de botones quedan como en el prototipo). Por debajo de 1280 px los botones se reordenan en filas. ---- */

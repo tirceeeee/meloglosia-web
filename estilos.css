@@ -38,10 +38,12 @@ button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--mut)}
 
 /* sensibilidad */
 .sens{width:345px;justify-content:flex-start;gap:34px;padding:0 24px 0 39px;cursor:default}
-.sens input{-webkit-appearance:none;appearance:none;width:158px;height:8px;border-radius:4px;border:0;outline:0;margin:0;cursor:pointer;
-  background:linear-gradient(to right,var(--orange) var(--p,70%),var(--pink) var(--p,70%))}
-.sens input::-webkit-slider-thumb{-webkit-appearance:none;width:8px;height:8px;border-radius:50%;background:#ff9ab5;border:1px solid #ff6a3d}
-.sens input::-moz-range-thumb{width:8px;height:8px;border-radius:50%;background:#ff9ab5;border:1px solid #ff6a3d}
+.sens input{-webkit-appearance:none;appearance:none;width:158px;height:22px;background:transparent;border:0;outline:0;margin:0;cursor:pointer;touch-action:none}
+.sens input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(to right,var(--orange) var(--p,70%),var(--pink) var(--p,70%))}
+.sens input::-moz-range-track{height:8px;border-radius:4px;background:var(--pink)}
+.sens input::-moz-range-progress{height:8px;border-radius:4px;background:var(--orange)}
+.sens input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-5px;border-radius:50%;background:#ff9ab5;border:1px solid #ff6a3d;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sens input::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#ff9ab5;border:1px solid #ff6a3d;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 
 /* desplegable de instrumento */
 .dd{position:relative}
