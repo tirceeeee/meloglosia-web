@@ -3,64 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MELOGLOSIA en directo</title>
+<title>Meloglosía</title>
 <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
-<h1>MELOGLOSIA · en directo</h1>
-<div class="bar">
-  <button id="mic">Micrófono</button>
-  <label class="file" id="filebtn">Subir MP3 o MP4 (sin micrófono)<input id="file" type="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.mp4,.mov,.webm"></label>
-  <button id="demo">Melodía de prueba</button>
-  <button id="visual">Prueba visual (uniones)</button>
-  <button id="stop">Parar</button>
-  <button id="clear">Borrar</button>
-  <button id="save" title="Descarga el audio y una imagen con los glifos de lo que ha sonado desde el último «Borrar»">Guardar melodía</button>
-</div>
-<div class="bar">
-  <label>Instrumento<select id="instr"></select></label>
-  <label>Ignorar habla<select id="speech"><option value="off">no</option><option value="normal" selected>normal</option><option value="strict">estricto</option><option value="max">máximo (solo notas largas)</option></select></label>
-  <span>Escucha:</span><button id="mOne" class="mode">Una melodía (precisa)</button><button id="mMany" class="mode">Varias notas a la vez (aproximada)</button>
-</div>
-<div class="bar">
-  <label>Sensibilidad<input id="sens" type="range" min="1" max="100" value="70"></label>
-  <label>Velocidad<input id="speed" type="range" min="200" max="1400" value="650"></label>
-  <label>Teclas negras como<select id="spell"><option value="sharp">sostenido ♯</option><option value="flat">bemol ♭</option></select></label>
-</div>
-<div class="bar">
-  <label>Color<select id="colorMode"><option value="auto">según la melodía</option><option value="alegre">fijo: alegre</option><option value="triste">fijo: triste</option><option value="tensa">fijo: tensa</option><option value="off">sin color</option></select></label>
-  <label><input type="checkbox" id="links" checked>Uniones</label>
-  <span>Probar:</span><button id="pAlegre">Alegre</button><button id="pTriste">Triste</button><button id="pTensa">Tensa</button>
-</div>
-<div id="msg">Elige una fuente de sonido. La nota que aparece es la que suena, calculada a partir de su frecuencia.</div>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <!-- efecto lampara de lava: funde las formas cercanas, les pone borde oscuro y grano -->
-  <filter id="lava" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-    <feGaussianBlur in="SourceGraphic" stdDeviation="3.2" result="blur"/>
-    <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" result="goo"/>
-    <feMorphology in="goo" operator="erode" radius="2.4" result="inner"/>
-    <feComposite in="goo" in2="inner" operator="out" result="ring"/>
-    <feGaussianBlur in="ring" stdDeviation="0.7" result="ringSoft"/>
-    <feFlood flood-color="#1c1a1f" result="ink"/>
-    <feComposite in="ink" in2="ringSoft" operator="in" result="outline"/>
-    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" result="noise"/>
-    <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.1  0 0 0 0 0.12  -1.1 0 0 0 0.6" result="grain"/>
-    <feComposite in="grain" in2="goo" operator="in" result="grainIn"/>
-    <feMerge><feMergeNode in="goo"/><feMergeNode in="grainIn"/></feMerge>
-  </filter>
-</svg>
-<div id="stage"><canvas id="cv"></canvas><div id="hint">Las notas se escribirán aquí, de izquierda a derecha.<br>También puedes arrastrar aquí un MP3 o un MP4.</div></div>
-<div id="read">
-  <div><span>Nota que suena · frecuencia</span><b id="rNote">–</b></div>
-  <div><span>Intensidad → peso</span><b id="rWght">–</b></div>
-  <div><span>Intensidad → expansión</span><b id="rExpn">–</b></div>
-  <div><span>Ritmo → anchura</span><b id="rWdth">–</b></div>
-  <div><span>Carácter → color</span><b id="rMood">–</b></div>
-  <div><span>Alteración</span><b id="rAlt">–</b></div>
-  <div><span>Duración</span><b id="rDur">–</b></div>
-</div>
-<script src="glifos.js"></script>
-<script src="formas.js"></script>
-<script src="app.js"></script>
+<header class="head">
+  <h1>Meloglosía</h1>
+  <a href="lienzo.html">Lienzo de reproducción</a>
+</header>
+<main class="about">
+  <p>Meloglosía es una tipografía variable musical. Escucha una melodía, por micrófono o desde un archivo de audio, y escribe cada nota con una forma propia, en tiempo real.</p>
+  <p>La nota y su registro (grave, medio o agudo) deciden la forma. El volumen decide el peso y el tamaño; el ritmo, la anchura; la duración, lo larga que se hace; y las teclas negras la deforman hacia el sostenido o el bemol.</p>
+  <p>Los colores salen del carácter de la melodía: si suena en escala mayor la paleta es alegre, en escala menor es triste, y si no encaja en ninguna es tensa.</p>
+</main>
 </body>
 </html>

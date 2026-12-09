@@ -1,26 +1,91 @@
-/* MELOGLOSIA - aspecto de la pagina */
-:root{--bg:#fbfaf8;--fg:#211f22;--mut:#77737a;--line:#8884;--acc:#2a6df4}
-@media(prefers-color-scheme:dark){:root{--bg:#151416;--fg:#efedf0;--mut:#9d99a0;--acc:#6aa0ff}}
+/* MELOGLOSIA - aspecto de la pagina, segun el diseño de Figma «diseño para web» */
+@font-face{font-family:"Plus Jakarta Sans";font-weight:500;font-style:normal;font-display:swap;src:url("fuentes/PlusJakartaSans-Medium.ttf") format("truetype")}
+:root{--bg:#d9d9d9;--fg:#000;--mut:#5d5d5d;--ink:#1c1a1f;--orange:#ff7a1f;--pink:#ffb0c6;--lilac:#aab3f2}
 *{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;display:flex;flex-direction:column;gap:10px;padding:14px 16px}
-h1{font-size:15px;margin:0;letter-spacing:.12em}
-.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-button,select,.file{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:8px 12px;border-radius:8px;cursor:pointer}
-button.on,.file.on,button.sel{background:var(--acc);color:#fff;border-color:var(--acc)}
-.file input{display:none}
-label{display:flex;gap:6px;align-items:center;color:var(--mut);font-size:12px}
-input[type=range]{accent-color:var(--acc);width:130px}
-input[type=color]{width:34px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
-#stage{flex:1;min-height:260px;border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative;background:#efe8d8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.1'/%3E%3C/svg%3E")}
-#stage #hint{color:#7d7568}
-#stage.drop{outline:3px dashed var(--acc);outline-offset:-8px}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:500 15px/1.3 "Plus Jakarta Sans",system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+
+/* ---- cristal: pastillas y tarjetas ----
+   casi transparentes: dejan ver las notas por debajo y solo se marcan con un borde de luz y un poco de sombra */
+.glass{background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.04) 55%,rgba(255,255,255,.14));
+  backdrop-filter:blur(5px) saturate(1.25);-webkit-backdrop-filter:blur(5px) saturate(1.25);border:0;border-radius:21px;
+  box-shadow:inset 1.5px 1.5px 1.5px rgba(255,255,255,.85),inset -1px -1.5px 2px rgba(255,255,255,.35),inset 0 0 0 .5px rgba(255,255,255,.5),0 5px 12px rgba(0,0,0,.07),0 .5px 1px rgba(0,0,0,.10)}
+button.glass,label.glass{cursor:pointer;transition:transform .12s}
+button.glass:hover,label.glass:hover{transform:translateY(-1px)}
+button.glass:active,label.glass:active{transform:translateY(1px)}
+#instrList,#more{backdrop-filter:blur(12px) saturate(1.25);-webkit-backdrop-filter:blur(12px) saturate(1.25);background:linear-gradient(135deg,rgba(255,255,255,.4),rgba(255,255,255,.12))}
+.glass.on,.glass.sel{background:linear-gradient(135deg,rgba(170,179,242,.5),rgba(170,179,242,.14) 60%,rgba(255,255,255,.14))}
+
+/* ---- pagina del lienzo ---- */
+#stage{position:fixed;inset:0;background:var(--bg)}
+#stage.drop{outline:3px dashed var(--orange);outline-offset:-10px}
 canvas{position:absolute;inset:0;width:100%;height:100%;filter:url(#lava)}
-#hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mut);padding:20px;pointer-events:none}
-/* cajas de medida: tamaño fijo, no cambian con el texto */
-#read{display:grid;grid-template-columns:minmax(0,2.6fr) repeat(6,minmax(0,1fr));grid-auto-rows:68px;gap:8px;flex:none}
-#read div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;overflow:hidden;min-width:0}
-#read span{display:block;color:var(--mut);font-size:11px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#read b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:19px;margin-top:2px;font-variant-numeric:tabular-nums}
-#msg{color:var(--mut);font-size:12px;height:16px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
-@media(max-width:800px){#read{grid-template-columns:repeat(3,minmax(0,1fr))}#read div:first-child{grid-column:1/-1}}
+#hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mut);padding:20px;pointer-events:none;font-size:17px}
+.top{position:fixed;left:0;right:0;top:0;padding:0 69px;pointer-events:none}
+.top a,.top button.link{pointer-events:auto}
+.links{display:flex;justify-content:space-between;padding-top:16px;font-size:13px;color:var(--mut)}
+button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--mut)}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:14px 38px;margin-top:18px;pointer-events:none}
+.controls>*{pointer-events:auto;flex:none}
+.pill{height:42px;display:flex;align-items:center;justify-content:center;padding:0 26px;white-space:nowrap;position:relative}
+.pill.sq{padding:0;width:54px}
+.pill svg{display:block}
+.pill input[type=file]{display:none}
+
+/* sensibilidad */
+.sens{width:345px;justify-content:flex-start;gap:34px;padding:0 24px 0 39px;cursor:default}
+.sens input{-webkit-appearance:none;appearance:none;width:158px;height:8px;border-radius:4px;border:0;outline:0;margin:0;cursor:pointer;
+  background:linear-gradient(to right,var(--orange) var(--p,70%),var(--pink) var(--p,70%))}
+.sens input::-webkit-slider-thumb{-webkit-appearance:none;width:8px;height:8px;border-radius:50%;background:#ff9ab5;border:1px solid #ff6a3d}
+.sens input::-moz-range-thumb{width:8px;height:8px;border-radius:50%;background:#ff9ab5;border:1px solid #ff6a3d}
+
+/* desplegable de instrumento */
+.dd{position:relative}
+#instrList{position:absolute;left:0;top:42px;width:164px;padding:6px 5px;display:none;flex-direction:column;gap:6px;z-index:10;border-radius:21px}
+#instrList.open{display:flex}
+#instrList button{height:29px;border:0;border-radius:21px;padding:0 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;background:linear-gradient(135deg,rgba(255,255,255,.4),rgba(255,255,255,.06));box-shadow:inset 1px 1px 1.5px rgba(255,255,255,.85),0 2px 5px rgba(0,0,0,.06)}
+#instrList button.sel{background:linear-gradient(135deg,rgba(170,179,242,.7),rgba(170,179,242,.25))}
+
+/* mensaje de estado */
+#msg{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;max-width:80vw;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-align:center}
+
+/* tarjetas de medida */
+#read{position:fixed;left:31px;right:31px;bottom:25px;display:flex;gap:15px;pointer-events:none}
+#read>div{position:relative;height:130px;min-width:0;padding:14px 20px;border-radius:21px;display:flex;flex-direction:column;pointer-events:auto}
+#read span{font-size:11px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#read b{font-weight:500;font-size:20px;line-height:25px;text-align:center;margin:auto 0;padding-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#read>div:nth-child(1),#read>div:nth-child(5){flex:351 1 0}
+#read>div:nth-child(2){flex:155 1 0}
+#read>div:nth-child(3),#read>div:nth-child(6),#read>div:nth-child(7){flex:194 1 0}
+#read>div:nth-child(4){flex:136 1 0}
+
+/* mas opciones */
+#more{position:fixed;right:69px;top:44px;width:310px;padding:18px 20px;display:none;flex-direction:column;gap:12px;z-index:20;border-radius:21px;font-size:13px}
+#more.open{display:flex}
+#more h3{margin:4px 0 0;font-weight:500;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+#more .row{display:flex;flex-wrap:wrap;gap:8px}
+#more .row button{height:30px;padding:0 14px;border-radius:15px;font-size:13px;border:0;cursor:pointer}
+#more label{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#more select{height:28px;border-radius:14px;border:0;padding:0 10px;background:rgba(255,255,255,.7);max-width:170px}
+#more input[type=range]{width:120px;accent-color:var(--orange)}
+
+/* ---- pagina About ---- */
+.head{position:fixed;left:0;right:0;top:0;height:99px;display:flex;align-items:center;justify-content:space-between;padding:0 61px 0 37px;
+  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.2));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:inset 0 -1px 0 rgba(255,255,255,.7),0 2px 10px rgba(0,0,0,.06)}
+.head h1{margin:0;font-weight:500;font-size:36px;line-height:45px}
+.about{position:absolute;left:80px;top:345px;width:min(842px,calc(100vw - 160px))}
+.about p{margin:0 0 18px;font-size:15px;line-height:1.55}
+
+@media(max-width:1280px){
+  .controls{flex-wrap:wrap;justify-content:center}
+  #read{flex-wrap:wrap;left:16px;right:16px;gap:10px;bottom:16px}
+  #read>div{height:84px;flex:1 1 150px!important;padding:10px 14px}
+  #read b{font-size:17px;padding-top:4px}
+  #msg{bottom:200px}
+  .top{padding:0 20px}
+  #more{right:20px}
+}
+@media(max-width:700px){.sens{width:100%}.about{left:24px;top:200px}.head h1{font-size:28px}.head{padding:0 24px}}

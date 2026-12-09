@@ -65,7 +65,8 @@ const freqOf = midi => 440 * Math.pow(2, (midi - 69) / 12);
 const midiOf = hz => 69 + 12 * Math.log2(hz / 440);
 function heightOf(midi) {
   const lo = midiOf(prof.fmin), hi = midiOf(prof.fmax), t = clamp((midi - lo) / (hi - lo), 0, 1);
-  return 40 + (1 - t) * (WORLD_H - 80 - 526);
+  const top = WORLD_H * 0.2, bottom = WORLD_H * 0.8 - 526;
+  return top + (1 - t) * (bottom - top);
 }
 function makeNote(midi, level, now) {
   const semi = ((midi % 12) + 12) % 12, octave = Math.floor(midi / 12) - 1;
@@ -75,7 +76,7 @@ function makeNote(midi, level, now) {
   /* ritmo: notas seguidas -> glifo estrecho; espaciadas -> ancho */
   if (lastOnset && now - lastOnset > 90) tempoWidth = 75 + 50 * clamp((now - lastOnset - 180) / 1100, 0, 1);
   lastOnset = now;
-  const o = {name: NOTES[n] + "." + REG[r], midi, label: NOTES[n].toUpperCase() + (alt > 0 ? "♯" : alt < 0 ? "♭" : "") + " " + REG_ES[REG[r]],
+  const o = {name: NOTES[n] + "." + REG[r], midi, label: NOTES[n][0].toUpperCase() + NOTES[n].slice(1) + (alt > 0 ? "#" : alt < 0 ? "b" : "") + " " + REG_ES[REG[r]],
              x: cursor, y: heightOf(midi), s: 1, t0: now, L: 0, level, kind: null, seed: n + r, ax: 0.35 + 0.3 * ((n * 7 + r * 3) % 10) / 10, ay: 0.6 - 0.2 * ((n * 3 + r * 5) % 10) / 10,   /* misma mancha que en FontLab y Figma */ loud: level, prev: null, hz: freqOf(midi),
              wdth: tempoWidth, wght: 100 + 800 * level, expn: 1000 * level, alt: 0, altTarget: alt};
   return o;
@@ -119,8 +120,8 @@ function readout(list, now) {
   $("rWght").textContent = Math.round(o.wght);
   $("rExpn").textContent = Math.round(o.expn);
   $("rWdth").textContent = Math.round(o.wdth);
-  $("rAlt").textContent = o.altTarget > 0 ? "sostenido ♯" : o.altTarget < 0 ? "bemol ♭" : "natural";
-  $("rDur").textContent = ((now - o.t0) / 1000).toFixed(1) + " s";
+  $("rAlt").textContent = o.altTarget > 0 ? "Sostenido" : o.altTarget < 0 ? "Bemol" : "Natural";
+  $("rDur").textContent = ((now - o.t0) / 1000).toFixed(1) + "s";
 }
 
 /* ---------- caracter de la melodia -> color ---------- */
@@ -182,6 +183,7 @@ const colorsOf = o => {
   const list = o.kind ? PALETTES[o.kind] : null;
   return list ? list[o.seed % list.length] : [INK, INK];
 };
+const cap = t => t.replace(/(^| )(\S)/g, (m, a, b) => a + b.toUpperCase());
 function paint(now, dt) {
   const live = sounding();
   if (!live.length && lastEnd && now - lastEnd > 5000) resetMood();   /* tras un silencio largo, melodia nueva */
@@ -189,7 +191,7 @@ function paint(now, dt) {
   const choice = $("colorMode").value;
   const kind = choice === "auto" ? (mood.kind || "neutra") : choice === "off" ? null : choice;
   for (const o of live) o.kind = kind;
-  if (live.length) $("rMood").textContent = choice === "off" ? "sin color" : !mood.kind && choice === "auto" ? "escuchando…" : kind + (choice === "auto" ? " · " + mood.key : "");
+  if (live.length) $("rMood").textContent = choice === "off" ? "sin color" : !mood.kind && choice === "auto" ? "escuchando…" : cap(kind) + (choice === "auto" ? " · " + cap(mood.key.replace("♯", "#").replace("♭", "b")) : "");
 }
 
 /* una sola melodia */
@@ -703,7 +705,7 @@ function melodyImage() {
   const m = 120 * k, sy = Math.max(0, y0 * k - m), sh = Math.min(full.height - sy, (y1 - y0) * k + 2 * m);
   const out = document.createElement("canvas"); out.width = full.width; out.height = Math.round(sh);
   const ox = out.getContext("2d");
-  ox.fillStyle = "#efe8d8"; ox.fillRect(0, 0, out.width, out.height);
+  ox.fillStyle = "#d9d9d9"; ox.fillRect(0, 0, out.width, out.height);
   ox.drawImage(full, 0, sy, full.width, sh, 0, 0, full.width, sh);
   return new Promise(done => out.toBlob(done, "image/png"));
 }
