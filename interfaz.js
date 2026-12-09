@@ -50,4 +50,19 @@
   function closeMore() { more.classList.remove("open"); $("moreBtn").setAttribute("aria-expanded", "false"); }
   $("moreBtn").onclick = e => { e.stopPropagation(); const open = more.classList.toggle("open"); $("moreBtn").setAttribute("aria-expanded", open); };
   more.addEventListener("click", e => { if (e.target.closest(".row button")) closeMore(); });
+
+  /* grano del efecto de lava: se dibuja una sola vez como baldosa (antes se recalculaba en cada cuadro) */
+  (function () {
+    const c = document.createElement("canvas"); c.width = c.height = 256;
+    const x = c.getContext("2d"), img = x.createImageData(256, 256);
+    let s = 4; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const n = new Float32Array(256 * 256); for (let i = 0; i < n.length; i++) n[i] = (rnd() + rnd()) / 2;
+    for (let y = 0; y < 256; y++) for (let X = 0; X < 256; X++) {
+      const v = (n[y * 256 + X] * 2 + n[y * 256 + (X + 1) % 256] + n[((y + 1) % 256) * 256 + X]) / 4;
+      const a = Math.max(0, Math.min(1, 0.6 - 1.1 * v)), k = (y * 256 + X) * 4;
+      img.data[k] = 26; img.data[k + 1] = 26; img.data[k + 2] = 31; img.data[k + 3] = Math.round(a * 255);
+    }
+    x.putImageData(img, 0, 0);
+    $("grainTile").setAttribute("href", c.toDataURL("image/png"));
+  })();
 })();

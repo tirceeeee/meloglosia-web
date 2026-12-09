@@ -56,7 +56,7 @@ function build(note) {
 }
 
 /* ---------- escena ---------- */
-let notes = [], current = null, cursor = 120, camera = 0, lastOnset = 0, tempoWidth = 100, lastEnd = 0;
+let notes = [], current = null, cursor = 120, camera = 0, camGoal = 0, lastOnset = 0, tempoWidth = 100, lastEnd = 0;
 let mode = "one", column = null;
 const voices = new Map();      /* varias notas a la vez: midi -> estado */
 const POLY_SCALE = 0.55;
@@ -663,7 +663,7 @@ function playMood(name) {
 }
 for (const name of Object.keys(MOODS)) $("p" + name).onclick = () => playMood(name);
 $("stop").onclick = () => { stopAll(); $("msg").textContent = "Parado."; };
-$("clear").onclick = () => { recReset(); resetMood(); notes = []; current = null; voices.clear(); column = null; cursor = 120; camera = 0; lastEnd = 0; heard.midi = null; heard.count = 0; $("hint").style.display = ""; };
+$("clear").onclick = () => { recReset(); resetMood(); notes = []; current = null; voices.clear(); column = null; cursor = 120; camera = 0; camGoal = 0; lastEnd = 0; heard.midi = null; heard.count = 0; $("hint").style.display = ""; };
 
 /* ---------- guardar melodia: audio + imagen de los glifos ----------
    Se graba todo lo que suena desde el ultimo «Borrar» (solo mientras hay una fuente activa).
@@ -786,12 +786,13 @@ function fillGlyph(o) {
 }
 const cv = $("cv"), g = cv.getContext("2d");
 function draw(dt) {
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  const dpr = Math.min(1.25, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const scale = h / WORLD_H, view = w / scale;
   const live = sounding(), head = live.length ? Math.max(...live.map(right)) : cursor;
   const target = Math.max(0, head - view * 0.82);
-  camera += (target - camera) * (1 - Math.exp(-dt / 0.18));
+  camGoal = Math.max(camGoal, target);                 /* la camara solo avanza: no vuelve atras cuando una forma cambia de ancho */
+  camera += (camGoal - camera) * (1 - Math.exp(-dt / 0.18));
   /* si no suena nada y la escena no ha cambiado, no se repinta: el efecto de lava es lo que mas pesa */
   const sig = [w, h, dpr, $("links").checked, notes.length, sceneVersion, camera.toFixed(2), notes.reduce((s, o) => s + o.x + o.y + o.s * 1000 + o.seed + (o.kind ? o.kind.length : 0), 0)].join("|");
   if (!live.length && sig === drawnKey) return;
