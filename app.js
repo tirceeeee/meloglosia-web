@@ -8,8 +8,8 @@ const WORLD_H = 2300, GAP = 70;
 const PROFILES = {
   general:  {name:"Cualquiera",          fmin:60,  fmax:2100, mode:"one",  sens:70, clear:0.15, hold:3},
   voz:      {name:"Voz",                 fmin:80,  fmax:1100, mode:"one",  sens:70, clear:0.2,  hold:4},
-  piano:    {name:"Piano / teclado",     fmin:55,  fmax:2100, mode:"many", sens:75, clear:0.15, hold:3},
-  guitarra: {name:"Guitarra",            fmin:75,  fmax:1350, mode:"many", sens:75, clear:0.15, hold:3},
+  piano:    {name:"Piano / teclado",     fmin:55,  fmax:2100, mode:"many", sens:75, clear:0.15, hold:3, quick:true},
+  guitarra: {name:"Guitarra",            fmin:75,  fmax:1350, mode:"many", sens:75, clear:0.15, hold:3, quick:true},
   bajo:     {name:"Bajo / contrabajo",   fmin:38,  fmax:400,  mode:"one",  sens:70, clear:0.15, hold:3},
   flauta:   {name:"Flauta",              fmin:240, fmax:2200, mode:"one",  sens:75, clear:0.15, hold:3},
   violin:   {name:"Violín",              fmin:185, fmax:2200, mode:"one",  sens:75, clear:0.18, hold:4},
@@ -277,9 +277,9 @@ function listenMany(found, rms, now, dt, struck) {
   }
   for (const [midi, v] of voices) {
     const quiet = now - v.last;
-    if (!v.note && quiet > 40) { voices.delete(midi); continue; }
+    if (!v.note && quiet > (prof.quick ? 90 : 40)) { voices.delete(midi); continue; }
     if (v.note && quiet > 170) { finish(v.note, v.last); voices.delete(midi); continue; }
-    if (!v.note && v.count >= prof.hold + 2 && steady(v.pitches, now)) {
+    if (!v.note && v.count >= prof.hold + (prof.quick ? 0 : 2) && steady(v.pitches, now)) {
       v.note = startVoice(midi, rms * (0.45 + 0.55 * v.share), now);
       v.note.t0 = now - delay();
     }
@@ -344,12 +344,12 @@ function detectChord(buf, rate) {
   while (found.length < 4) {
     let best = null;
     for (const p of peaks) {
-      if (p.f < prof.fmin * 0.97 || p.f > prof.fmax * 1.03 || p.a < Math.max(strongest * 0.16, max * 0.07)) continue;
+      if (p.f < prof.fmin * 0.97 || p.f > prof.fmax * 1.03 || p.a < Math.max(strongest * (prof.quick ? 0.1 : 0.16), max * (prof.quick ? 0.05 : 0.07))) continue;
       let score = 0;
       for (let h = 1; h <= 8; h++) { const q = h === 1 ? p : near(p.f * h); if (q) score += Math.min(q.a, p.a * 2) / Math.sqrt(h); }
       if (!best || score > best.score) best = {p, score};
     }
-    if (!best || best.score < first * 0.22) break;
+    if (!best || best.score < first * (prof.quick ? 0.15 : 0.22)) break;
     if (!first) { first = best.score; strongest = best.p.a; }
     /* voces e instrumentos con el 2.o armonico mas fuerte que la fundamental: se baja la octava */
     const half = near(best.p.f / 2);
@@ -413,7 +413,7 @@ const speechRule = () => SPEECH[mode][$("speech").value] || null;
 function steady(list, now, scale = 1) {
   const f = speechRule();
   if (!f) return true;
-  const ms = f.ms * scale;
+  const ms = f.ms * scale * (prof.quick && mode === "many" ? 0.4 : 1);   /* piano y guitarra: el ataque es claro, se confirma antes */
   const win = list.filter(p => now - p.t <= ms + 25);
   if (!win.length || now - win[0].t < ms) return false;
   let lo = 1e9, hi = -1e9, sum = 0;
