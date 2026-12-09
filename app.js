@@ -59,7 +59,7 @@ function build(note) {
 let notes = [], current = null, cursor = 120, camera = 0, camGoal = 0, lastOnset = 0, tempoWidth = 100, lastEnd = 0;
 let mode = "one", column = null;
 const voices = new Map();      /* varias notas a la vez: midi -> estado */
-const POLY_SCALE = 0.55;
+const POLY_SCALE = 0.47;
 const sounding = () => mode === "one" ? (current ? [current] : []) : [...voices.values()].map(v => v.note).filter(Boolean);
 const right = o => o.x + o.width * o.s;
 const freqOf = midi => 440 * Math.pow(2, (midi - 69) / 12);
@@ -68,7 +68,7 @@ const freqOf = midi => 440 * Math.pow(2, (midi - 69) / 12);
 const midiOf = hz => 69 + 12 * Math.log2(hz / 440);
 function heightOf(midi) {
   const lo = midiOf(prof.fmin), hi = midiOf(prof.fmax), t = clamp((midi - lo) / (hi - lo), 0, 1);
-  const top = WORLD_H * 0.2, bottom = WORLD_H * 0.8 - 526 * 0.8;
+  const top = WORLD_H * 0.2, bottom = WORLD_H * 0.8 - 526 * 0.68;
   return top + (1 - t) * (bottom - top);
 }
 function makeNote(midi, level, now) {
@@ -80,7 +80,7 @@ function makeNote(midi, level, now) {
   if (lastOnset && now - lastOnset > 90) tempoWidth = 75 + 50 * clamp((now - lastOnset - 180) / 1100, 0, 1);
   lastOnset = now;
   const o = {name: NOTES[n] + "." + REG[r], midi, label: NOTES[n][0].toUpperCase() + NOTES[n].slice(1) + (alt > 0 ? "#" : alt < 0 ? "b" : "") + " " + REG_ES[REG[r]],
-             x: cursor, y: heightOf(midi), s: 0.8, t0: now, L: 0, level, kind: null, seed: n + r, ax: 0.35 + 0.3 * ((n * 7 + r * 3) % 10) / 10, ay: 0.6 - 0.2 * ((n * 3 + r * 5) % 10) / 10,   /* misma mancha que en FontLab y Figma */ loud: level, prev: null, hz: freqOf(midi),
+             x: cursor, y: heightOf(midi), s: 0.68, t0: now, L: 0, level, kind: null, seed: n + r, ax: 0.35 + 0.3 * ((n * 7 + r * 3) % 10) / 10, ay: 0.6 - 0.2 * ((n * 3 + r * 5) % 10) / 10,   /* misma mancha que en FontLab y Figma */ loud: level, prev: null, hz: freqOf(midi),
              wdth: tempoWidth, wght: 100 + 800 * level, expn: 1000 * level, alt: 0, altTarget: alt};
   return o;
 }
@@ -786,7 +786,7 @@ function fillGlyph(o) {
 }
 const cv = $("cv"), g = cv.getContext("2d");
 function draw(dt) {
-  const dpr = Math.min(1.25, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const scale = h / WORLD_H, view = w / scale;
   const live = sounding(), head = live.length ? Math.max(...live.map(right)) : cursor;
