@@ -36,6 +36,14 @@
   }
   setInterval(refresh, 150); refresh();
 
+  /* ---- tamaño: el diseño es de 1728 px de ancho; en pantallas mas estrechas se reduce todo en proporcion
+     (los margenes y la fila de botones quedan como en el prototipo). Por debajo de 1280 px los botones se reordenan en filas. ---- */
+  function fit() {
+    const w = window.innerWidth, s = w >= 1280 && w < 1728 ? w / 1728 : 1;
+    document.documentElement.style.setProperty("--s", s);
+  }
+  window.addEventListener("resize", fit); fit();
+
   /* ---- mas opciones ---- */
   const more = $("more");
   function closeMore() { more.classList.remove("open"); $("moreBtn").setAttribute("aria-expanded", "false"); }

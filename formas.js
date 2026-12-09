@@ -129,29 +129,67 @@ function blockTrace(a, W, H) {
   for (const s in link) { if (used.has(s)) continue; const loop = []; let prev = null, cur = s; while (cur && !used.has(cur)) { used.add(cur); loop.push(pt[cur]); const nx = link[cur].find(n => n !== prev && !used.has(n)); prev = cur; cur = nx; } if (loop.length > 6) loops.push(loop); }
   return loops;
 }
-const blockCanvas = document.createElement("canvas"), blockCtx = blockCanvas.getContext("2d", {willReadFrequently: true});
-/* poligonos del bloque, ya con el alargamiento L incluido */
-function blockPolys(name, wdth, wght, expn, alt, L) {
+const IN_WORKER = typeof document === "undefined";      /* este archivo tambien lo carga bloques-worker.js */
+const blockCanvas = IN_WORKER ? new OffscreenCanvas(1, 1) : document.createElement("canvas"), blockCtx = blockCanvas.getContext("2d", {willReadFrequently: true});
+let blockMiss = 0;      /* sin trabajador: bloques nuevos calculados en este cuadro (solo se permite uno) */
+const blockLast = {}, blockPending = new Set();
+/* las variables de la web llevadas a las variantes de Figma (version 2):
+   estrecho 80 / ancho 145, fino -300 / grueso +300, contraido 0 / expandido 1000 */
+function blockKeyOf(name, wdth, wght, expn, alt) {
   const st = BLOCK[name.split(".")[1]];
+  const w2 = 115 + (wdth - 100) * (wdth < 100 ? 1.4 : 1.2);
+  const g2 = clamp(st.wght + (wght - 400) * (wght < 400 ? 1 : 0.6), 100, 900);
+  const e2 = expn < 500 ? st.expn * expn / 500 : st.expn + (1000 - st.expn) * (expn - 500) / 500;
+  /* el alargamiento L no entra en la clave: el bloque se calcula una vez y luego se estira desplazando su mitad derecha */
+  const key = [name, Math.round(w2 / 2), Math.round(g2 / 24), Math.round(e2 / 24), Math.round(alt * 10)].join("|");
+  return {name, w2, g2, e2, alt, key};
+}
+/* trabajador: los bloques se calculan en segundo plano, asi la reproduccion no se frena */
+const blockWorker = (() => { if (IN_WORKER) return null; try { const w = new Worker("bloques-worker.js"); w.onmessage = e => { const {key, name, hit} = e.data; blockPending.delete(key); if (blockCache.size > 400) blockCache.delete(blockCache.keys().next().value); blockCache.set(key, hit); blockLast[name] = hit; if (typeof sceneVersion !== "undefined") sceneVersion++; }; w.onerror = () => { blockWorkerOk = false; }; return w; } catch (err) { return null; } })();
+let blockWorkerOk = true;
+function blockAsk(p) {
+  if (blockPending.has(p.key)) return;
+  blockPending.add(p.key);
+  blockWorker.postMessage(p);
+}
+/* se calculan antes los bloques de cada glifo con valores normales: sirven de forma provisional */
+function blockWarm() {
+  if (!blockWorker) return;
+  for (const name of Object.keys(D)) if (BLOCK[name.split(".")[1]]) blockAsk(blockKeyOf(name, 100, 500, 500, 0));
+}
+/* poligonos del bloque, ya con el alargamiento L incluido. Devuelve null si todavia no hay ninguna forma que usar */
+function blockPolys(name, wdth, wght, expn, alt, L, force) {
+  const p = blockKeyOf(name, wdth, wght, expn, alt);
+  let hit = blockCache.get(p.key);
+  if (hit) blockLast[name] = hit;
+  else if (blockWorker && blockWorkerOk) {
+    blockAsk(p);
+    hit = blockLast[name];                          /* mientras llega el bloque exacto se usa el ultimo de este glifo */
+    if (!hit && force) hit = blockCompute(p);
+  } else {
+    if (blockMiss >= 1 && !force) return null;
+    blockMiss++;
+    hit = blockCompute(p);
+  }
+  if (!hit) return null;
+  if (!L) return hit.loops;
+  const sh = L * hit.ax;
+  return hit.loops.map(loop => loop.map(([x, y]) => [x > hit.cutX ? x + sh : x, y]));
+}
+function blockCompute(p) {
+  const {name, w2, g2, e2, alt, key} = p, st = BLOCK[name.split(".")[1]], q = BLOCK.q;
   if (!blockBase[name]) {                          /* tamano del glifo sin variar: fija la escala */
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (const pl of clean(outline(name, 115, st.wght, st.expn, 0).map(flatten), 65)) for (const [x, y] of pl) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     blockBase[name] = {cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, ax: BLOCK.box[0] / (x1 - x0), ay: BLOCK.box[1] / (y1 - y0)};
   }
-  /* las variables de la web, llevadas al rango de la version 2 */
-  /* las variables de la web llevadas a las variantes de Figma (version 2):
-     estrecho 80 / ancho 145, fino -300 / grueso +300, contraido 0 / expandido 1000 */
-  const w2 = 115 + (wdth - 100) * (wdth < 100 ? 1.4 : 1.2);
-  const g2 = clamp(st.wght + (wght - 400) * (wght < 400 ? 1 : 0.6), 100, 900);
-  const e2 = expn < 500 ? st.expn * expn / 500 : st.expn + (1000 - st.expn) * (expn - 500) / 500;
-  const key = [name, Math.round(w2), Math.round(g2 / 20), Math.round(e2 / 20), Math.round(alt * 12), Math.round(L / 12)].join("|");
-  if (blockCache.has(key)) return blockCache.get(key);
-  const b = blockBase[name], q = BLOCK.q;
+  const b = blockBase[name];
   let polys = clean(outline(name, w2, g2, e2, alt).map(flatten), 65);   /* misma limpieza que en Figma */
   let x0 = 1e9, x1 = -1e9;
   for (const pl of polys) for (const [x] of pl) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
   const cut = x0 + D[name].cut * (x1 - x0);
-  polys = polys.map(pl => pl.map(([x, y]) => [b.cx + (x + (x > cut ? L : 0) - b.cx) * b.ax, b.cy + (y - b.cy) * b.ay]));
+  const cutX = b.cx + (cut - b.cx) * b.ax;
+  polys = polys.map(pl => pl.map(([x, y]) => [b.cx + (x - b.cx) * b.ax, b.cy + (y - b.cy) * b.ay]));
   let X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9;
   for (const pl of polys) for (const [x, y] of pl) { X0 = Math.min(X0, x); X1 = Math.max(X1, x); Y0 = Math.min(Y0, y); Y1 = Math.max(Y1, y); }
   const k = q, m = Math.ceil((st.grow + st.close + st.round) * k * 2.2) + 4;   /* margen en pixeles */
@@ -171,7 +209,10 @@ function blockPolys(name, wdth, wght, expn, alt, L) {
   a = cutAt(boxBlur(a, W, H, st.round * k), 0.5);                    /* redondea */
   a = boxBlur(a, W, H, st.round * k * 0.5);
   const out = blockTrace(a, W, H).map(loop => loop.map(([u, v]) => [(u - m) / q + X0, (v - m) / q + Y0]));
-  if (blockCache.size > 400) blockCache.delete(blockCache.keys().next().value);
-  blockCache.set(key, out);
-  return out;
+  const hit = {loops: out, cutX, ax: b.ax};
+  if (!IN_WORKER) {
+    if (blockCache.size > 400) blockCache.delete(blockCache.keys().next().value);
+    blockCache.set(key, hit);
+  }
+  return hit;
 }

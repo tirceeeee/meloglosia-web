@@ -10,7 +10,7 @@ a{color:inherit;text-decoration:none}
 /* ---- cristal: pastillas y tarjetas ----
    casi transparentes: dejan ver las notas por debajo y solo se marcan con un borde de luz y un poco de sombra */
 .glass{background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.04) 55%,rgba(255,255,255,.14));
-  backdrop-filter:blur(5px) saturate(1.25);-webkit-backdrop-filter:blur(5px) saturate(1.25);border:0;border-radius:21px;
+  border:0;border-radius:21px;
   box-shadow:inset 1.5px 1.5px 1.5px rgba(255,255,255,.85),inset -1px -1.5px 2px rgba(255,255,255,.35),inset 0 0 0 .5px rgba(255,255,255,.5),0 5px 12px rgba(0,0,0,.07),0 .5px 1px rgba(0,0,0,.10)}
 button.glass,label.glass{cursor:pointer;transition:transform .12s}
 button.glass:hover,label.glass:hover{transform:translateY(-1px)}
@@ -23,11 +23,13 @@ button.glass:active,label.glass:active{transform:translateY(1px)}
 #stage.drop{outline:3px dashed var(--orange);outline-offset:-10px}
 canvas{position:absolute;inset:0;width:100%;height:100%;filter:url(#lava)}
 #hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mut);padding:20px;pointer-events:none;font-size:17px}
-.top{position:fixed;left:0;right:0;top:0;padding:0 69px;pointer-events:none}
+.top{position:fixed;left:0;top:0;width:calc(100vw / var(--s,1));zoom:var(--s,1);padding:0 69px;pointer-events:none}
 .top a,.top button.link{pointer-events:auto}
 .links{display:flex;justify-content:space-between;padding-top:16px;font-size:13px;color:var(--mut)}
 button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--mut)}
 .controls{display:flex;justify-content:space-between;align-items:center;gap:14px 38px;margin-top:18px;pointer-events:none}
+#mic{width:153px}#filebtn{width:211px}#instrBtn{width:164px}#mOne,#mMany{width:164px}#mOne{margin-left:15px}
+.pill{padding:0}
 .controls>*{pointer-events:auto;flex:none}
 .pill{height:42px;display:flex;align-items:center;justify-content:center;padding:0 26px;white-space:nowrap;position:relative}
 .pill.sq{padding:0;width:54px}
@@ -52,7 +54,7 @@ button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--mut)}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;max-width:80vw;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-align:center}
 
 /* tarjetas de medida */
-#read{position:fixed;left:31px;right:31px;bottom:25px;display:flex;gap:15px;pointer-events:none}
+#read{position:fixed;left:0;bottom:25px;width:calc(100vw / var(--s,1));zoom:var(--s,1);padding:0 32px 0 31px;display:flex;gap:15px;pointer-events:none}
 #read>div{position:relative;height:130px;min-width:0;padding:14px 20px;border-radius:21px;display:flex;flex-direction:column;pointer-events:auto}
 #read span{font-size:11px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #read b{font-weight:500;font-size:20px;line-height:25px;text-align:center;margin:auto 0;padding-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -62,7 +64,7 @@ button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--mut)}
 #read>div:nth-child(4){flex:136 1 0}
 
 /* mas opciones */
-#more{position:fixed;right:69px;top:44px;width:310px;padding:18px 20px;display:none;flex-direction:column;gap:12px;z-index:20;border-radius:21px;font-size:13px}
+#more{position:fixed;right:calc(69px * var(--s,1));top:calc(44px * var(--s,1));width:310px;padding:18px 20px;display:none;flex-direction:column;gap:12px;z-index:20;border-radius:21px;font-size:13px}
 #more.open{display:flex}
 #more h3{margin:4px 0 0;font-weight:500;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
 #more .row{display:flex;flex-wrap:wrap;gap:8px}
@@ -81,7 +83,8 @@ button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--mut)}
 
 @media(max-width:1280px){
   .controls{flex-wrap:wrap;justify-content:center}
-  #read{flex-wrap:wrap;left:16px;right:16px;gap:10px;bottom:16px}
+  #mOne{margin-left:0}
+  #read{flex-wrap:wrap;padding:0 16px;gap:10px;bottom:16px}
   #read>div{height:84px;flex:1 1 150px!important;padding:10px 14px}
   #read b{font-size:17px;padding-top:4px}
   #msg{bottom:200px}

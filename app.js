@@ -21,10 +21,13 @@ const $ = i => document.getElementById(i);
 /* duracion sin fin: todo lo que esta a la derecha del corte se desplaza L */
 /* formas: los bloques de la version 2 (las mismas que en Figma y FontLab) */
 const formStyle = () => "2";
+let sceneVersion = 0, drawnVersion = -1, drawnKey = "";   /* para no repintar el lienzo cuando nada cambia */
 function build(note) {
   const v2 = formStyle() === "2";
-  const polys = v2 ? blockPolys(note.name, note.wdth, note.wght, note.expn, note.alt, note.L)
+  const polys = v2 ? blockPolys(note.name, note.wdth, note.wght, note.expn, note.alt, note.L, !note.path)
                    : clean(outline(note.name, note.wdth, note.wght, note.expn, note.alt).map(flatten), +$("clean").value);
+  if (!polys) return;                            /* se sigue con la forma anterior hasta el siguiente cuadro */
+  sceneVersion++;
   const L = v2 ? 0 : note.L;                     /* en la version 2 el alargamiento ya va dentro del bloque */
   let x0 = 1e9, x1 = -1e9;
   for (const pl of polys) for (const p of pl) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
@@ -773,6 +776,10 @@ function draw(dt) {
   const live = sounding(), head = live.length ? Math.max(...live.map(right)) : cursor;
   const target = Math.max(0, head - view * 0.82);
   camera += (target - camera) * (1 - Math.exp(-dt / 0.18));
+  /* si no suena nada y la escena no ha cambiado, no se repinta: el efecto de lava es lo que mas pesa */
+  const sig = [w, h, dpr, $("links").checked, notes.length, sceneVersion, camera.toFixed(2), notes.reduce((s, o) => s + o.x + o.y + o.s * 1000 + o.seed + (o.kind ? o.kind.length : 0), 0)].join("|");
+  if (!live.length && sig === drawnKey) return;
+  drawnKey = sig;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, cv.width, cv.height);
   for (const o of notes) {
@@ -785,10 +792,12 @@ function draw(dt) {
     fillGlyph(o);
   }
 }
+blockWarm();                       /* prepara en segundo plano las formas de cada nota */
 let frameT = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - frameT) / 1000);
   frameT = now;
+  blockMiss = 0;
   if (running) {
     analyser.getFloatTimeDomainData(samples);
     analyse(samples, ctx.sampleRate, now, dt);
