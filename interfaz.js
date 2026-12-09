@@ -44,12 +44,29 @@
     document.documentElement.style.setProperty("--s", s);
   }
   window.addEventListener("resize", fit); fit();
+  /* texto de ayuda: en el movil las notas caen de arriba hacia abajo */
+  const hint = $("hint"), hintText = hint.innerHTML;
+  function hintDir() { hint.innerHTML = window.innerWidth <= 700 ? hintText.replace("de izquierda a derecha", "de arriba hacia abajo") : hintText; }
+  window.addEventListener("resize", hintDir); hintDir();
 
   /* ---- mas opciones ---- */
   const more = $("more");
   function closeMore() { more.classList.remove("open"); $("moreBtn").setAttribute("aria-expanded", "false"); }
   $("moreBtn").onclick = e => { e.stopPropagation(); const open = more.classList.toggle("open"); $("moreBtn").setAttribute("aria-expanded", open); };
   more.addEventListener("click", e => { if (e.target.closest(".row button")) closeMore(); });
+
+  /* mapa de la lente: 0,5 = sin desplazamiento; en los bordes empuja el contenido hacia fuera, como un cristal grueso */
+  (function () {
+    const N = 128, c = document.createElement("canvas"); c.width = c.height = N;
+    const x = c.getContext("2d"), img = x.createImageData(N, N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const u = (i + .5) / N * 2 - 1, v = (j + .5) / N * 2 - 1, k = (j * N + i) * 4;
+      const f = t => Math.sign(t) * Math.pow(Math.abs(t), 4);
+      img.data[k] = 128 + 127 * f(u); img.data[k + 1] = 128 + 127 * f(v); img.data[k + 2] = 128; img.data[k + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    $("lensMap").setAttribute("href", c.toDataURL("image/png"));
+  })();
 
   /* grano del efecto de lava: se dibuja una sola vez como baldosa (antes se recalculaba en cada cuadro) */
   (function () {

@@ -6,14 +6,14 @@ const AS_FLAT  = [[0,0],[1,-1],[1,0],[2,-1],[2,0],[3,0],[4,-1],[4,0],[5,-1],[5,0
 const WORLD_H = 2300, GAP = 70;
 /* rango en Hz, modo y ajustes de cada instrumento */
 const PROFILES = {
-  general:  {name:"Cualquiera",          fmin:60,  fmax:2100, mode:"one",  sens:70, clear:0.15, hold:3},
-  voz:      {name:"Voz",                 fmin:80,  fmax:1100, mode:"one",  sens:70, clear:0.2,  hold:4},
-  piano:    {name:"Piano / teclado",     fmin:55,  fmax:2100, mode:"many", sens:75, clear:0.15, hold:3, quick:true},
-  guitarra: {name:"Guitarra",            fmin:75,  fmax:1350, mode:"many", sens:75, clear:0.15, hold:3, quick:true},
-  bajo:     {name:"Bajo / contrabajo",   fmin:38,  fmax:400,  mode:"one",  sens:70, clear:0.15, hold:3},
-  flauta:   {name:"Flauta",              fmin:240, fmax:2200, mode:"one",  sens:75, clear:0.15, hold:3},
-  violin:   {name:"Violín",              fmin:185, fmax:2200, mode:"one",  sens:75, clear:0.18, hold:4},
-  viento:   {name:"Saxo / trompeta / clarinete", fmin:110, fmax:1500, mode:"one", sens:70, clear:0.15, hold:3}
+  general:  {name:"Cualquiera",          fmin:60,  fmax:2100, mode:"one",  sens:70, clear:0.15, hold:3, sub:0.45, k:1},
+  voz:      {name:"Voz",                 fmin:80,  fmax:1100, mode:"one",  sens:70, clear:0.2,  hold:4, sub:0.45, k:1},
+  piano:    {name:"Piano / teclado",     fmin:55,  fmax:2100, mode:"many", sens:75, clear:0.15, hold:3, quick:true, sub:0.45, k:1},
+  guitarra: {name:"Guitarra",            fmin:75,  fmax:1350, mode:"many", sens:75, clear:0.15, hold:3, quick:true, sub:0.45, k:1},
+  bajo:     {name:"Bajo / contrabajo",   fmin:38,  fmax:400,  mode:"one",  sens:70, clear:0.15, hold:3, sub:0.3, k:0.7},
+  flauta:   {name:"Flauta",              fmin:240, fmax:2200, mode:"one",  sens:75, clear:0.15, hold:3, sub:0.8, k:0.6},
+  violin:   {name:"Violín",              fmin:185, fmax:2200, mode:"one",  sens:75, clear:0.18, hold:4, sub:0.6, k:0.8},
+  viento:   {name:"Saxo / trompeta / clarinete", fmin:110, fmax:1500, mode:"one", sens:70, clear:0.15, hold:3, sub:0.5, k:0.8}
 };
 let prof = PROFILES.general;
 const $ = i => document.getElementById(i);
@@ -353,7 +353,7 @@ function detectChord(buf, rate) {
     if (!first) { first = best.score; strongest = best.p.a; }
     /* voces e instrumentos con el 2.o armonico mas fuerte que la fundamental: se baja la octava */
     const half = near(best.p.f / 2);
-    if (half && half.f >= prof.fmin * 0.97 && half.a > best.p.a * 0.45 && near(half.f * 3)) best.p = half;
+    if (half && half.f >= prof.fmin * 0.97 && half.a > best.p.a * (prof.sub || 0.45) && near(half.f * 3)) best.p = half;
     const f0 = best.p.f, a0 = best.p.a, midi = Math.round(69 + 12 * Math.log2(f0 / 440));
     if (!found.some(v => v.midi === midi)) found.push({midi, freq: f0, share: Math.min(1, best.score / first)});
     best.p.a = 0;
@@ -413,7 +413,7 @@ const speechRule = () => SPEECH[mode][$("speech").value] || null;
 function steady(list, now, scale = 1) {
   const f = speechRule();
   if (!f) return true;
-  const ms = f.ms * scale * (prof.quick && mode === "many" ? 0.4 : 1);   /* piano y guitarra: el ataque es claro, se confirma antes */
+  const ms = f.ms * scale * (prof.k || 1) * (prof.quick && mode === "many" ? 0.4 : 1);   /* piano y guitarra: el ataque es claro, se confirma antes */
   const win = list.filter(p => now - p.t <= ms + 25);
   if (!win.length || now - win[0].t < ms) return false;
   let lo = 1e9, hi = -1e9, sum = 0;
@@ -461,7 +461,7 @@ function listen(freq, rms, now, dt) {
 }
 
 /* ---------- audio ---------- */
-let input = null, lowCut = null, highCut = null;
+let input = null, lowCut = null, highCut = null, lowCut2 = null, highCut2 = null;
 let ctx = null, analyser = null, samples = null, running = false, cleanup = [], lastT = 0, session = 0;
 
 function setup() {
@@ -472,7 +472,9 @@ function setup() {
   samples = new Float32Array(analyser.fftSize);
   lowCut = ctx.createBiquadFilter(); lowCut.type = "highpass";
   highCut = ctx.createBiquadFilter(); highCut.type = "lowpass";
-  lowCut.connect(highCut); highCut.connect(analyser);
+  lowCut2 = ctx.createBiquadFilter(); lowCut2.type = "highpass";
+  highCut2 = ctx.createBiquadFilter(); highCut2.type = "lowpass";
+  lowCut.connect(lowCut2); lowCut2.connect(highCut); highCut.connect(highCut2); highCut2.connect(analyser);   /* dos etapas: corta mas fuerte lo que queda fuera del instrumento */
   const tap = ctx.createGain();            /* todo lo que entra pasa por aqui: se analiza y se graba */
   tap.connect(lowCut); tap.connect(recInput());
   input = tap;
@@ -704,23 +706,24 @@ function melodyImage() {
   if (!notes.length) return null;
   const x0 = Math.min(...notes.map(o => o.x)), x1 = Math.max(...notes.map(right));
   const y0 = Math.min(...notes.map(o => o.y + o.top * o.s)), y1 = Math.max(...notes.map(o => o.y + o.bot * o.s));
-  const pad = 160, screenScale = (cv.clientHeight || 554) / WORLD_H;
+  const pad = 160, screenScale = isVertical() ? cv.clientWidth / BAND : (cv.clientHeight || 554) / WORLD_H;
   const S = Math.min(0.5, 7000 / (x1 - x0 + 2 * pad));               /* px por unidad (ancho maximo 7000 px) */
   const keep = {w: cv.style.width, h: cv.style.height, camera};
   cv.style.width = Math.round((x1 - x0 + 2 * pad) * S) + "px"; cv.style.height = Math.round(WORLD_H * S) + "px";
-  camera = x0 - pad; draw(0);
+  exporting = true; camera = x0 - pad; draw(0);
   const k = cv.width / cv.clientWidth * S, ratio = k / screenScale;
   const lava = document.getElementById("lava"), f = lava.cloneNode(true);
   f.id = "lavaSave";
   f.querySelectorAll("feGaussianBlur").forEach(e => e.setAttribute("stdDeviation", parseFloat(e.getAttribute("stdDeviation")) * ratio));
   f.querySelectorAll("feMorphology").forEach(e => e.setAttribute("radius", parseFloat(e.getAttribute("radius")) * ratio));
+  f.querySelectorAll("feImage").forEach(e => { e.setAttribute("width", 256 * ratio); e.setAttribute("height", 256 * ratio); });   /* el grano crece con la imagen */
   f.querySelectorAll("feTurbulence").forEach(e => e.setAttribute("baseFrequency", parseFloat(e.getAttribute("baseFrequency")) / ratio));
   lava.parentNode.appendChild(f);
   const full = document.createElement("canvas"); full.width = cv.width; full.height = cv.height;
   const fx = full.getContext("2d");
   fx.filter = "url(#lavaSave)"; fx.drawImage(cv, 0, 0); fx.filter = "none";
   f.remove();
-  cv.style.width = keep.w; cv.style.height = keep.h; camera = keep.camera; draw(0);
+  exporting = false; cv.style.width = keep.w; cv.style.height = keep.h; camera = keep.camera; draw(0);
   const m = 120 * k, sy = Math.max(0, y0 * k - m), sh = Math.min(full.height - sy, (y1 - y0) * k + 2 * m);
   const out = document.createElement("canvas"); out.width = full.width; out.height = Math.round(sh);
   const ox = out.getContext("2d");
@@ -785,10 +788,17 @@ function fillGlyph(o) {
   g.fill(o.path, o.rule || "nonzero");
 }
 const cv = $("cv"), g = cv.getContext("2d");
+/* movil (pantalla estrecha): las notas se escriben de arriba hacia abajo y los glifos van girados 90 grados, como en el diseño responsive de Figma */
+let exporting = false;
+const isVertical = () => !exporting && window.innerWidth <= 700;
+const BAND = 1400;                                    /* alto del mundo que cabe a lo ancho en vertical (la franja donde caen las notas) */
 function draw(dt) {
   const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const scale = h / WORLD_H, view = w / scale;
+  const vert = isVertical(), scale = vert ? w / BAND : h / WORLD_H, view = (vert ? h : w) / scale, cx0 = w / 2 + scale * WORLD_H * 0.5;
+  /* base: coordenadas del mundo -> pantalla; en vertical x del mundo (tiempo) baja y y del mundo (altura) va hacia la izquierda */
+  const base = (o, s) => vert ? [0, scale * s * dpr, -scale * s * dpr, 0, (cx0 - scale * o.y) * dpr, scale * (o.x - camera) * dpr]
+                              : [scale * s * dpr, 0, 0, scale * s * dpr, (o.x - camera) * scale * dpr, o.y * scale * dpr];
   const live = sounding(), head = live.length ? Math.max(...live.map(right)) : cursor;
   const target = Math.max(0, head - view * 0.82);
   camGoal = Math.max(camGoal, target);                 /* la camara solo avanza: no vuelve atras cuando una forma cambia de ancho */
@@ -802,10 +812,10 @@ function draw(dt) {
   for (const o of notes) {
     if (right(o) < camera - 100 || o.x > camera + view + 100) continue;
     if ($("links").checked && o.prev) {
-      g.setTransform(scale * dpr, 0, 0, scale * dpr, -camera * scale * dpr, 0);
+      g.setTransform(...(vert ? [0, scale * dpr, -scale * dpr, 0, cx0 * dpr, -camera * scale * dpr] : [scale * dpr, 0, 0, scale * dpr, -camera * scale * dpr, 0]));
       link(o.prev, o);
     }
-    g.setTransform(scale * dpr * o.s, 0, 0, scale * dpr * o.s, (o.x - camera) * scale * dpr, o.y * scale * dpr);
+    g.setTransform(...base(o, o.s));
     fillGlyph(o);
   }
 }
@@ -834,8 +844,8 @@ $("mOne").onclick = () => setMode("one");
 $("mMany").onclick = () => setMode("many");
 function tuneFilters() {
   if (!lowCut) return;
-  lowCut.frequency.value = prof.fmin * 0.7;            /* quita ruidos graves */
-  highCut.frequency.value = Math.min(prof.fmax * 4, 12000);  /* deja pasar los armonicos */
+  lowCut.frequency.value = lowCut2.frequency.value = prof.fmin * 0.75;            /* quita ruidos graves */
+  highCut.frequency.value = highCut2.frequency.value = Math.min(prof.fmax * 4, 12000);  /* deja pasar los armonicos */
 }
 function setInstrument(key) {
   prof = PROFILES[key];

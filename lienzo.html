@@ -17,6 +17,11 @@
     <feComposite in="grain" in2="goo" operator="in" result="grainIn"/>
     <feMerge><feMergeNode in="goo"/><feMergeNode in="grainIn"/></feMerge>
   </filter>
+  <!-- lente del cristal: desplaza lo de debajo hacia dentro en los bordes (el mapa se dibuja en interfaz.js) -->
+  <filter id="lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feImage id="lensMap" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="26" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
 </svg>
 
 <div id="stage"><canvas id="cv"></canvas><div id="hint">Las notas se escribirán aquí, de izquierda a derecha.<br>También puedes arrastrar aquí un MP3 o un MP4.</div></div>

@@ -16,7 +16,11 @@ button.glass,label.glass{cursor:pointer;transition:transform .12s}
 button.glass:hover,label.glass:hover{transform:translateY(-1px)}
 button.glass:active,label.glass:active{transform:translateY(1px)}
 #instrList,#more{backdrop-filter:blur(12px) saturate(1.25);-webkit-backdrop-filter:blur(12px) saturate(1.25);background:linear-gradient(135deg,rgba(255,255,255,.4),rgba(255,255,255,.12))}
-.glass.on,.glass.sel{background:linear-gradient(135deg,rgba(170,179,242,.5),rgba(170,179,242,.14) 60%,rgba(255,255,255,.14))}
+/* pastillas y botones: la lente (filtro #lens) deforma lo que hay por debajo en los bordes, como el efecto Glass de Figma */
+.pill,#instrList button{backdrop-filter:url(#lens) blur(1px) saturate(1.35);-webkit-backdrop-filter:url(#lens) blur(1px) saturate(1.35)}
+/* seleccionado: cristal naranja */
+.glass.on,.glass.sel{background:linear-gradient(135deg,rgba(255,122,31,.62),rgba(255,122,31,.26) 60%,rgba(255,176,120,.3));
+  box-shadow:inset 1.5px 1.5px 1.5px rgba(255,255,255,.85),inset -1px -1.5px 2px rgba(255,200,150,.55),inset 0 0 0 .5px rgba(255,255,255,.55),0 5px 14px rgba(255,122,31,.25),0 .5px 1px rgba(0,0,0,.10)}
 
 /* ---- pagina del lienzo ---- */
 #stage{position:fixed;inset:0;background:var(--bg)}
@@ -50,7 +54,7 @@ button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--mut)}
 #instrList{position:absolute;left:0;top:42px;width:164px;padding:6px 5px;display:none;flex-direction:column;gap:6px;z-index:10;border-radius:21px}
 #instrList.open{display:flex}
 #instrList button{height:29px;border:0;border-radius:21px;padding:0 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;background:linear-gradient(135deg,rgba(255,255,255,.4),rgba(255,255,255,.06));box-shadow:inset 1px 1px 1.5px rgba(255,255,255,.85),0 2px 5px rgba(0,0,0,.06)}
-#instrList button.sel{background:linear-gradient(135deg,rgba(170,179,242,.7),rgba(170,179,242,.25))}
+#instrList button.sel{background:linear-gradient(135deg,rgba(255,122,31,.65),rgba(255,122,31,.28));box-shadow:inset 1px 1px 1.5px rgba(255,255,255,.85),0 2px 7px rgba(255,122,31,.25)}
 
 /* mensaje de estado */
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;max-width:80vw;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-align:center}
@@ -93,4 +97,26 @@ button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--mut)}
   .top{padding:0 20px}
   #more{right:20px}
 }
-@media(max-width:700px){.sens{width:100%}.about{left:24px;top:200px}.head h1{font-size:28px}.head{padding:0 24px}}
+@media(max-width:700px){
+  /* version responsive (Figma «responsive mobile»): botones de icono arriba, lista de instrumentos a la derecha, melodia abajo a la derecha; las notas caen de arriba hacia abajo */
+  .about{left:24px;top:200px}.head h1{font-size:28px}.head{padding:0 24px}
+  .top{width:100%;zoom:1;padding:0 11px}
+  .links{padding-top:8px;font-size:12px}
+  .controls{flex-wrap:nowrap;justify-content:center;gap:13px;margin-top:8px}
+  #clear{order:1}#mic{order:2}#pp{order:3}.dd{order:4}
+  #mic,#instrBtn,#clear,#pp{width:54px;height:42px}
+  #mic,#instrBtn{font-size:0;padding:0}
+  #mic::before,#instrBtn::before{content:"";display:block;width:30px;height:30px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2030%22%20fill%3D%22none%22%20stroke%3D%22%231c1a1f%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%228%22%20y%3D%222%22%20width%3D%228%22%20height%3D%2215%22%20rx%3D%224%22%2F%3E%3Cpath%20d%3D%22M4%2013a8%208%200%200%200%2016%200M12%2021v6M7%2027h10%22%2F%3E%3C%2Fsvg%3E")}
+  #instrBtn::before{width:34px;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2026%22%20fill%3D%22none%22%20stroke%3D%22%231c1a1f%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2013h20M23%2013l13-9v18l-13-9M9%2013V7M14%2013V7M19%2013V7M7%207h14%22%2F%3E%3C%2Fsvg%3E")}
+  #instrList{left:auto;right:-59px;top:50px;width:118px;padding:5px;gap:8px}
+  #instrList button{height:29px;font-size:12px;padding:0 4px}
+  #mOne,#mMany{position:fixed;right:11px;margin:0;width:123px;height:33px;font-size:12px;padding:0}
+  #mMany{bottom:17px}#mOne{bottom:58px}
+  #filebtn{position:fixed;left:11px;bottom:17px;width:150px;height:33px;font-size:12px}
+  .sens{position:fixed;left:11px;bottom:58px;width:190px;height:33px;font-size:12px;gap:10px;padding:0 14px;justify-content:space-between}
+  .sens input{width:92px}
+  #read{display:none}
+  #msg{bottom:auto;top:104px;font-size:12px;max-width:70vw}
+  #more{right:11px;top:30px;width:min(310px,calc(100vw - 22px))}
+  #hint{font-size:14px;padding:90px 70px 20px 20px}
+}
