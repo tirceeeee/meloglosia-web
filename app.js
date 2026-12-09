@@ -59,7 +59,7 @@ function build(note) {
 let notes = [], current = null, cursor = 120, camera = 0, lastOnset = 0, tempoWidth = 100, lastEnd = 0;
 let mode = "one", column = null;
 const voices = new Map();      /* varias notas a la vez: midi -> estado */
-const POLY_SCALE = 0.68;
+const POLY_SCALE = 0.55;
 const sounding = () => mode === "one" ? (current ? [current] : []) : [...voices.values()].map(v => v.note).filter(Boolean);
 const right = o => o.x + o.width * o.s;
 const freqOf = midi => 440 * Math.pow(2, (midi - 69) / 12);
@@ -68,7 +68,7 @@ const freqOf = midi => 440 * Math.pow(2, (midi - 69) / 12);
 const midiOf = hz => 69 + 12 * Math.log2(hz / 440);
 function heightOf(midi) {
   const lo = midiOf(prof.fmin), hi = midiOf(prof.fmax), t = clamp((midi - lo) / (hi - lo), 0, 1);
-  const top = WORLD_H * 0.2, bottom = WORLD_H * 0.8 - 526;
+  const top = WORLD_H * 0.2, bottom = WORLD_H * 0.8 - 526 * 0.8;
   return top + (1 - t) * (bottom - top);
 }
 function makeNote(midi, level, now) {
@@ -80,7 +80,7 @@ function makeNote(midi, level, now) {
   if (lastOnset && now - lastOnset > 90) tempoWidth = 75 + 50 * clamp((now - lastOnset - 180) / 1100, 0, 1);
   lastOnset = now;
   const o = {name: NOTES[n] + "." + REG[r], midi, label: NOTES[n][0].toUpperCase() + NOTES[n].slice(1) + (alt > 0 ? "#" : alt < 0 ? "b" : "") + " " + REG_ES[REG[r]],
-             x: cursor, y: heightOf(midi), s: 1, t0: now, L: 0, level, kind: null, seed: n + r, ax: 0.35 + 0.3 * ((n * 7 + r * 3) % 10) / 10, ay: 0.6 - 0.2 * ((n * 3 + r * 5) % 10) / 10,   /* misma mancha que en FontLab y Figma */ loud: level, prev: null, hz: freqOf(midi),
+             x: cursor, y: heightOf(midi), s: 0.8, t0: now, L: 0, level, kind: null, seed: n + r, ax: 0.35 + 0.3 * ((n * 7 + r * 3) % 10) / 10, ay: 0.6 - 0.2 * ((n * 3 + r * 5) % 10) / 10,   /* misma mancha que en FontLab y Figma */ loud: level, prev: null, hz: freqOf(midi),
              wdth: tempoWidth, wght: 100 + 800 * level, expn: 1000 * level, alt: 0, altTarget: alt};
   return o;
 }
@@ -200,14 +200,23 @@ function paint(now, dt) {
 /* una sola melodia */
 function startNote(midi, rms, now) {
   endNote(now);
+  const before = cursor;
   cursor += silenceGap(now);
   current = makeNote(midi, loudness(rms), now);
+  current.cursorBefore = before; current.created = now;
   push(current);
 }
 function endNote(now) {
   if (!current) return;
-  finish(current, now);
+  if (current.tentative) discard(current); else finish(current, now);
   current = null;
+}
+/* quita una nota provisional que no era una nota (como si no hubiera aparecido) */
+function discard(o) {
+  const i = notes.indexOf(o); if (i >= 0) notes.splice(i, 1);
+  const j = mood.notes.indexOf(o); if (j >= 0) mood.notes.splice(j, 1);
+  cursor = o.cursorBefore;
+  sceneVersion++;
 }
 function updateNote(rms, now, dt) {
   if (!current) return;
@@ -401,11 +410,12 @@ function detectPitch(buf, rate) {
 const SPEECH = {one:  {normal: {ms: 110, range: 0.55, off: 0.4}, strict: {ms: 190, range: 0.4, off: 0.3}, max: {ms: 380, range: 0.3, off: 0.3}},
                 many: {normal: {ms: 230, range: 0.3, off: 0.3}, strict: {ms: 290, range: 0.25, off: 0.3}, max: {ms: 420, range: 0.22, off: 0.3}}};
 const speechRule = () => SPEECH[mode][$("speech").value] || null;
-function steady(list, now) {
+function steady(list, now, scale = 1) {
   const f = speechRule();
   if (!f) return true;
-  const win = list.filter(p => now - p.t <= f.ms + 25);
-  if (!win.length || now - win[0].t < f.ms) return false;
+  const ms = f.ms * scale;
+  const win = list.filter(p => now - p.t <= ms + 25);
+  if (!win.length || now - win[0].t < ms) return false;
   let lo = 1e9, hi = -1e9, sum = 0;
   for (const p of win) { lo = Math.min(lo, p.st); hi = Math.max(hi, p.st); sum += p.st; }
   const vib = prof === PROFILES.voz || prof === PROFILES.violin ? 2 : 1;   /* vibrato */
@@ -437,9 +447,15 @@ function listen(freq, rms, now, dt) {
   /* se espera un momento por si en realidad esta entrando otra nota */
   const again = heard.again && now - heard.again > 80;
   heard.recent.push({t: now, rms});
-  if (heard.count >= (current ? prof.hold + 1 : prof.hold) && (!current || midi !== current.midi) && steady(heard.pitches, now) || again) {
+  const full = steady(heard.pitches, now);
+  if (current && current.tentative && midi === current.midi && full) { current.tentative = false; current.t0 = Math.min(current.t0, current.created - delay() + 50); }
+  /* una nota provisional que no llega a confirmarse (habla, vibrato fuerte) se retira */
+  if (current && current.tentative && now - current.created > 450) { discard(current); current = null; heard.mute = now + 500; heard.midi = null; heard.count = 0; return; }
+  const quick = steady(heard.pitches, now, 0.5);       /* basta con medio tiempo para que aparezca; el resto confirma */
+  const fresh = heard.count >= (current && !current.tentative ? prof.hold + 1 : prof.hold) && (!current || midi !== current.midi) && !(heard.mute > now);
+  if (fresh && quick || again) {
     startNote(midi, rms, now);
-    if (!again) current.t0 = now - delay();
+    if (!again) { current.t0 = now - (full ? delay() : 50); current.tentative = !full && !!speechRule(); }
     heard.peak = rms; heard.recent = []; heard.again = 0;
   } else if (current && midi === current.midi) { heard.peak = Math.max(heard.peak, rms); updateNote(rms, now, dt); }
 }
