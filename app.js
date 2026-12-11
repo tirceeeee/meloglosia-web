@@ -289,6 +289,7 @@ function listenMany(found, rms, now, dt, struck) {
 }
 function endAll(now) {
   endNote(now);
+  keys.pending = [];
   for (const v of voices.values()) if (v.note) finish(v.note, now);
   voices.clear();
   column = null;
@@ -317,13 +318,19 @@ function fft(re, im) {
   }
 }
 /* hasta 4 notas simultaneas: picos del espectro agrupados con sus armonicos */
-function detectChord(buf, rate) {
-  const N = 8192, re = new Float64Array(N), im = new Float64Array(N), off = buf.length - N;
+function spectrum(buf, rate, N) {
+  const re = new Float64Array(N), im = new Float64Array(N), off = buf.length - N;
   for (let i = 0; i < N; i++) re[i] = buf[off + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
   fft(re, im);
   const top = Math.floor(8000 * N / rate), mag = new Float64Array(top + 2);
+  for (let k = 0; k < top + 2; k++) mag[k] = Math.hypot(re[k], im[k]) * 4 / N;
+  return mag;
+}
+const detectChord = (buf, rate) => pickNotes(spectrum(buf, rate, 8192), rate);
+function pickNotes(mag, rate) {
+  const N = 8192, top = mag.length - 2;
   let max = 0;
-  for (let k = 0; k < top + 2; k++) { mag[k] = Math.hypot(re[k], im[k]) * 4 / N; if (k > 8) max = Math.max(max, mag[k]); }
+  for (let k = 9; k < top + 2; k++) max = Math.max(max, mag[k]);
   const peaks = [];
   for (let k = Math.max(9, Math.floor(prof.fmin * 0.94 * N / rate)); k < top; k++) {
     const m = mag[k];
@@ -366,12 +373,67 @@ function detectChord(buf, rate) {
   return found;
 }
 
+/* ---------- piano y guitarra: se escuchan los ATAQUES ----------
+   Cada tecla o cuerda empieza con un golpe. Solo entonces se crea una nota, mirando lo que ha APARECIDO
+   respecto a justo antes del golpe: asi no salen notas de mas por armonicos o por las que aun resuenan,
+   y una nota repetida vuelve a contar. La nota dura mientras su frecuencia siga sonando. */
+const KEYS = {wait: 95, gap: 110, rise: 2, floor: 8, fresh: 0.35, hold: 0.22};
+const keys = {prev: null, hist: [], last: -1e9, pending: [], armed: true};
+function keysReset() { keys.prev = null; keys.hist = []; keys.last = -1e9; keys.pending = []; keys.armed = true; }
+const around = (mag, f, rate) => { const k = Math.round(f * 8192 / rate); let m = 0; for (let j = k - 1; j <= k + 1; j++) m = Math.max(m, mag[j] || 0); return m; };
+function listenKeys(buf, rate, rms, now, dt) {
+  /* 1. golpe: sube de repente el contenido del espectro corto */
+  const s = spectrum(buf, rate, 1024), cur = s.map(v => Math.log(1 + 200 * v));
+  let flux = 0;
+  if (keys.prev) for (let k = 1; k < cur.length; k++) flux += Math.max(0, cur[k] - keys.prev[k]);
+  keys.prev = cur;
+  const sorted = [...keys.hist].sort((x, y) => x - y), usual = sorted.length ? sorted[sorted.length >> 1] : 0;
+  keys.hist.push(flux); if (keys.hist.length > 40) keys.hist.shift();
+  const over = flux > usual * KEYS.rise + KEYS.floor;
+  if (over && keys.armed && rms > gate() && now - keys.last > KEYS.gap) {
+    keys.last = now; keys.armed = false;
+    keys.pending.push({t: now, before: spectrum(buf, rate, 8192)});
+  }
+  if (!over) keys.armed = true;
+
+  const sounding_ = [...voices.values()].some(v => v.note);
+  if (!sounding_ && !keys.pending.length) { readout(sounding(), now); return; }
+  const mag = spectrum(buf, rate, 8192);
+  /* 2. un momento despues del golpe: que notas nuevas hay */
+  while (keys.pending.length && now - keys.pending[0].t >= KEYS.wait) {
+    const p = keys.pending.shift(), diff = mag.map((v, k) => Math.max(0, v - p.before[k] * 0.9));
+    let found = pickNotes(diff, rate).filter(f => f.share >= KEYS.fresh);
+    if (mode === "one") found = found.slice(0, 1);
+    for (const f of found) {
+      if (mode === "one") for (const [m, v] of voices) if (v.note) { finish(v.note, p.t); voices.delete(m); }
+      const old = voices.get(f.midi);
+      if (old && old.note && p.t - old.born < 160) continue;       /* el mismo golpe contado dos veces */
+      if (old && old.note) finish(old.note, p.t);
+      const note = startVoice(f.midi, rms * (0.45 + 0.55 * f.share), now);
+      note.t0 = p.t - 20; note.hz = f.freq;
+      voices.set(f.midi, {note, freq: f.freq, share: f.share, peak: 0, born: p.t, low: 0});
+    }
+  }
+  /* 3. las que siguen sonando */
+  const level = loudness(rms);
+  for (const [midi, v] of voices) {
+    if (!v.note) { voices.delete(midi); continue; }
+    const e = around(mag, v.freq, rate) + around(mag, v.freq * 2, rate) * 0.5;
+    v.peak = Math.max(v.peak, e);
+    if (e < v.peak * KEYS.hold || rms <= gate()) v.low = v.low || now; else v.low = 0;
+    if (v.low && now - v.low > 90 && now - v.born > 160) { finish(v.note, v.low); voices.delete(midi); continue; }
+    refresh(v.note, level * (0.55 + 0.45 * v.share), now, dt);
+  }
+  readout(sounding(), now);
+}
+
 /* un instante de audio: lo usan el microfono, los archivos y la melodia de prueba */
 function analyse(buf, rate, now, dt) {
   let rms = 0;
   for (let i = buf.length - 1024; i < buf.length; i++) rms += buf[i] * buf[i];
   rms = Math.sqrt(rms / 1024);
-  if (mode === "one") {
+  if (prof.quick) listenKeys(buf, rate, rms, now, dt);
+  else if (mode === "one") {
     const recent = buf.subarray(buf.length - 2048 - Math.ceil(rate / (prof.fmin * 0.94)));
     listen(rms > gate() ? detectPitch(recent, rate) : 0, rms, now, dt);
   } else {
@@ -480,6 +542,7 @@ function setup() {
   input = tap;
   tuneFilters();
   env.peak = 0; env.low = 1; env.blocks = 0;
+  keysReset();
 }
 function stopAll() {
   session++;
