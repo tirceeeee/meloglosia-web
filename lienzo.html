@@ -27,7 +27,7 @@
 <div id="stage"><canvas id="cv"></canvas><div id="hint">Las notas se escribirán aquí, de izquierda a derecha.<br>También puedes arrastrar aquí un MP3 o un MP4.</div></div>
 
 <div class="top">
-  <div class="links"><a href="index.html">Meloglosía</a><button class="link" id="moreBtn" aria-expanded="false">Más opciones</button></div>
+  <div class="links"><a href="index.html">Meloglosía</a></div>
   <div class="controls">
     <button class="glass pill" id="mic">Micrófono</button>
     <label class="glass pill" id="filebtn">Subir archivo audio<input id="file" type="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.mp4,.mov,.webm"></label>
@@ -42,6 +42,24 @@
     </button>
     <button class="glass pill" id="mOne">Una Melodía</button>
     <button class="glass pill" id="mMany">Varias melodías</button>
+    <div class="dd" id="moreDd">
+      <button class="glass pill" id="moreBtn" aria-haspopup="true" aria-expanded="false">Más opciones</button>
+      <div class="glass" id="more">
+      <h3>Guardar</h3>
+      <div class="row"><button class="glass" id="save" title="Descarga el audio y una imagen con los glifos de lo que ha sonado desde el último borrado">Guardar melodía</button></div>
+      <h3>Melodías de prueba</h3>
+      <div class="row">
+        <button class="glass" id="pAlegre">Alegre</button><button class="glass" id="pTriste">Triste</button><button class="glass" id="pTensa">Tensa</button>
+        <button class="glass" id="demo">Escala</button><button class="glass" id="visual">Uniones</button>
+      </div>
+      <h3>Ajustes</h3>
+      <label>Ignorar habla<select id="speech"><option value="off">no</option><option value="normal" selected>normal</option><option value="strict">estricto</option><option value="max">máximo</option></select></label>
+      <label>Velocidad<input id="speed" type="range" min="200" max="1400" value="650"></label>
+      <label>Teclas negras<select id="spell"><option value="sharp">sostenido ♯</option><option value="flat">bemol ♭</option></select></label>
+      <label>Color<select id="colorMode"><option value="auto">según la melodía</option><option value="alegre">fijo: alegre</option><option value="triste">fijo: triste</option><option value="tensa">fijo: tensa</option><option value="off">sin color</option></select></label>
+      <label>Uniones<input type="checkbox" id="links" checked></label>
+    </div>
+    </div>
   </div>
 </div>
 
@@ -56,22 +74,6 @@
   <div class="glass"><span>Carácter / color</span><b id="rMood">–</b></div>
   <div class="glass"><span>Alteración</span><b id="rAlt">–</b></div>
   <div class="glass"><span>Duración</span><b id="rDur">–</b></div>
-</div>
-
-<div class="glass" id="more">
-  <h3>Guardar</h3>
-  <div class="row"><button class="glass" id="save" title="Descarga el audio y una imagen con los glifos de lo que ha sonado desde el último borrado">Guardar melodía</button></div>
-  <h3>Melodías de prueba</h3>
-  <div class="row">
-    <button class="glass" id="pAlegre">Alegre</button><button class="glass" id="pTriste">Triste</button><button class="glass" id="pTensa">Tensa</button>
-    <button class="glass" id="demo">Escala</button><button class="glass" id="visual">Uniones</button>
-  </div>
-  <h3>Ajustes</h3>
-  <label>Ignorar habla<select id="speech"><option value="off">no</option><option value="normal" selected>normal</option><option value="strict">estricto</option><option value="max">máximo</option></select></label>
-  <label>Velocidad<input id="speed" type="range" min="200" max="1400" value="650"></label>
-  <label>Teclas negras como<select id="spell"><option value="sharp">sostenido ♯</option><option value="flat">bemol ♭</option></select></label>
-  <label>Color<select id="colorMode"><option value="auto">según la melodía</option><option value="alegre">fijo: alegre</option><option value="triste">fijo: triste</option><option value="tensa">fijo: tensa</option><option value="off">sin color</option></select></label>
-  <label>Uniones<input type="checkbox" id="links" checked></label>
 </div>
 
 <script src="glifos.js"></script>

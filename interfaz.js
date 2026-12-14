@@ -14,7 +14,7 @@
   }
   const mark = () => list.querySelectorAll("button").forEach(b => b.classList.toggle("sel", b.dataset.key === $("instr").value));
   const close = () => { list.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); };
-  btn.onclick = e => { e.stopPropagation(); mark(); const open = list.classList.toggle("open"); btn.setAttribute("aria-expanded", open); };
+  btn.onclick = e => { e.stopPropagation(); closeMore(); mark(); const open = list.classList.toggle("open"); btn.setAttribute("aria-expanded", open); };
   document.addEventListener("click", e => { if (!list.contains(e.target)) close(); if (!$("more").contains(e.target) && e.target !== $("moreBtn")) closeMore(); });
 
   /* ---- reproducir / pausa ---- */
@@ -50,7 +50,7 @@
   /* ---- mas opciones ---- */
   const more = $("more");
   function closeMore() { more.classList.remove("open"); $("moreBtn").setAttribute("aria-expanded", "false"); }
-  $("moreBtn").onclick = e => { e.stopPropagation(); const open = more.classList.toggle("open"); $("moreBtn").setAttribute("aria-expanded", open); };
+  $("moreBtn").onclick = e => { e.stopPropagation(); close(); const open = more.classList.toggle("open"); $("moreBtn").setAttribute("aria-expanded", open); };
   more.addEventListener("click", e => { if (e.target.closest(".row button")) closeMore(); });
 
   /* mapa de la lente: 0,5 = sin desplazamiento; en los bordes empuja el contenido hacia fuera, como un cristal grueso */
