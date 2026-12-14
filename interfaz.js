@@ -18,10 +18,63 @@
   document.addEventListener("click", e => { if (!list.contains(e.target)) close(); if (!$("more").contains(e.target) && e.target !== $("moreBtn")) closeMore(); });
 
   /* ---- reproducir / pausa ---- */
-  const PLAY = '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32" fill="#1c1a1f"><path fill-rule="evenodd" d="M9 4.5c0-2 2.200-3.100 3.800-2L28.500 13.300c2 1.400 2 4 0 5.400L12.800 29.500c-1.600 1.100-3.800 0-3.800-2zM16.500 12.600a3.400 3.400 0 1 0 0 6.800 3.400 3.400 0 1 0 0-6.800z"/><circle cx="4" cy="16" r="2.600"/></svg>';
-  const PAUSE = '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32" fill="#1c1a1f"><path fill-rule="evenodd" d="M4 7a5 5 0 0 1 10 0v18a5 5 0 0 1-10 0zM7.6 7.9a1.4 1.4 0 0 1 2.8 0v8.2a1.4 1.4 0 0 1-2.8 0zM18 7a5 5 0 0 1 10 0v18a5 5 0 0 1-10 0zM21.6 15.9a1.4 1.4 0 0 1 2.8 0v8.2a1.4 1.4 0 0 1-2.8 0z"/></svg>';
+  /* El icono es un solo dibujo que se transforma: el triangulo se parte en dos mitades liquidas que
+     giran y se estiran hasta ser las dos barras de la pausa (y al reves). La pausa es simetrica al girar
+     180 grados, asi que el giro siempre sigue hacia delante. */
+  const SHAPES = [
+    ["M9 4.5c0-2 2.2-3.1 3.8-2L18 6.1V25.9L12.8 29.5c-1.6 1.1-3.8 0-3.8-2z", "M4 7a5 5 0 0 1 10 0V25a5 5 0 0 1-10 0z"],
+    ["M17.6 5.8L28.5 13.3c2 1.4 2 4 0 5.4L17.6 26.2z", "M18 7a5 5 0 0 1 10 0V25a5 5 0 0 1-10 0z"]
+  ];
+  /* huecos [x, y, ancho, alto] y punto [x, y, radio]: en play -> en pausa */
+  const HOLES = [[[13.1, 12.6, 6.8, 6.8], [7.6, 6.5, 2.8, 11]], [[13.1, 12.6, 6.8, 6.8], [21.6, 14.5, 2.8, 11]]];
+  const DOT = [[4, 16, 2.6], [9, 16, 0]];
+  function morphIcon(button) {
+    button.innerHTML = '<svg class="ppicon" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">'
+      + '<filter id="ppGoo" filterUnits="userSpaceOnUse" x="-10" y="-10" width="52" height="52" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="1.3"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8"/></filter>'
+      + '<mask id="ppHoles" maskUnits="userSpaceOnUse" x="-10" y="-10" width="52" height="52"><rect x="-10" y="-10" width="52" height="52" fill="#fff"/><rect fill="#000"/><rect fill="#000"/></mask>'
+      + '<g><g mask="url(#ppHoles)" fill="#1c1a1f"><path/><path/><circle/></g></g></svg>';
+    const svg = button.firstChild, goo = svg.querySelector("g"), paths = svg.querySelectorAll("path"),
+          holes = svg.querySelectorAll("mask rect:not(:first-child)"), dot = svg.querySelector("circle");
+    /* cada silueta se muestrea en los mismos puntos para poder interpolarlas */
+    const N = 72, probe = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg.appendChild(probe);
+    const sample = d => { probe.setAttribute("d", d); const L = probe.getTotalLength();
+      return Array.from({length: N}, (_, i) => { const p = probe.getPointAtLength(L * i / N); return [p.x, p.y]; }); };
+    const pts = SHAPES.map(s => s.map(sample));
+    probe.remove();
+    const mix = (a, b, k) => a + (b - a) * k;
+    const spring = x => { const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };  /* se pasa un poco y vuelve */
+    const clamp = x => Math.max(0, Math.min(1, x));
+    function draw(from, to, x) {
+      const moving = x < 1;
+      /* la segunda mitad sale un instante despues que la primera */
+      const k = [0, 1].map(i => mix(from, to, spring(clamp((x - i * 0.14) / 0.86))));
+      paths.forEach((el, i) => el.setAttribute("d", "M" + pts[i][0].map((p, n) =>
+        mix(p[0], pts[i][1][n][0], k[i]).toFixed(2) + " " + mix(p[1], pts[i][1][n][1], k[i]).toFixed(2)).join("L") + "Z"));
+      holes.forEach((el, i) => { const [a, b] = HOLES[i], v = a.map((n, m) => Math.max(0, mix(n, b[m], k[i])));
+        el.setAttribute("x", v[0]); el.setAttribute("y", v[1]); el.setAttribute("width", v[2]); el.setAttribute("height", v[3]);
+        el.setAttribute("rx", Math.min(v[2], v[3]) / 2); });
+      dot.setAttribute("cx", mix(DOT[0][0], DOT[1][0], k[0])); dot.setAttribute("cy", DOT[0][1]);
+      dot.setAttribute("r", Math.max(0, mix(DOT[0][2], DOT[1][2], clamp(k[0]))));
+      const e = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2, wave = Math.sin(Math.PI * x);
+      const turn = moving ? (to ? 0 : 180) + 180 * e : 0;
+      goo.setAttribute("transform", "translate(16 16) rotate(" + turn + ") scale(" + (1 + 0.28 * wave) + " " + (1 - 0.18 * wave) + ") translate(-16 -16)");
+      moving ? goo.setAttribute("filter", "url(#ppGoo)") : goo.removeAttribute("filter");
+    }
+    let state = null, raf = 0;
+    return on => {
+      const to = on ? 1 : 0, from = state;
+      state = to; cancelAnimationFrame(raf);
+      if (from === null || matchMedia("(prefers-reduced-motion: reduce)").matches) return draw(to, to, 1);
+      const t0 = performance.now(), step = now => { const x = clamp((now - t0) / 620); draw(from, to, x); if (x < 1) raf = requestAnimationFrame(step); };
+      step(t0);
+      button.animate([{transform: "scale(1)"}, {transform: "scale(.86)", offset: .2}, {transform: "scale(1.14)", offset: .55}, {transform: "scale(.97)", offset: .8}, {transform: "scale(1)"}], {duration: 620, easing: "ease-out"});
+    };
+  }
+
   const pp = $("pp");
   let last = null, shown = null;
+  const setIcon = morphIcon(pp);
   $("mic").addEventListener("click", () => { last = "mic"; });
   $("file").addEventListener("change", e => { if (e.target.files[0]) last = e.target.files[0]; });
   pp.onclick = () => {
@@ -30,7 +83,7 @@
   };
   function refresh() {
     const on = !!running;
-    if (on !== shown) { shown = on; pp.innerHTML = on ? PAUSE : PLAY; pp.setAttribute("aria-label", on ? "Pausa" : "Reproducir"); }
+    if (on !== shown) { shown = on; setIcon(on); pp.setAttribute("aria-label", on ? "Pausa" : "Reproducir"); }
     mark();
   }
   setInterval(refresh, 150); refresh();

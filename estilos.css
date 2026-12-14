@@ -38,6 +38,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;filter:url(#lava)}
 .pill{padding:0}
 .controls>*{pointer-events:auto;flex:none}
 .pill{height:42px;display:flex;align-items:center;justify-content:center;padding:0 26px;white-space:nowrap;position:relative}
+.ppicon{overflow:visible;display:block;margin:auto}
 .pill.sq{padding:0;width:54px}
 .pill svg{display:block}
 .pill input[type=file]{display:none}
