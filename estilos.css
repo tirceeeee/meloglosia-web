@@ -28,7 +28,8 @@ button.glass:active,label.glass:active{transform:translateY(1px)}
 :root{transition:--tint .45s}
 :root[data-mood="alegre"]{--tint:#ff7a1f}   /* mayor: naranja */
 :root[data-mood="triste"]{--tint:#3557d4}   /* menor: azul */
-:root[data-mood="tensa"]{--tint:#ff3d8f}    /* atonal: rosa */
+:root[data-mood="tensa"]{--tint:#ff2f5a}    /* tension: rojo */
+:root[data-mood="neutra"]{--tint:#f4a6c0}   /* atonal: neutro (el rosa suave de la paleta neutra) */
 .glass.on,.glass.sel,.pill.glass.on,.pill.glass.sel{background:linear-gradient(135deg,color-mix(in srgb,var(--tint) 58%,transparent),color-mix(in srgb,var(--tint) 24%,transparent) 60%,color-mix(in srgb,var(--tint) 34%,transparent));
   box-shadow:inset 1.5px 1.5px 1.5px rgba(255,255,255,.85),inset -1px -1.5px 2px rgba(190,205,255,.6),inset 0 0 0 .5px rgba(255,255,255,.55),0 4px 4px rgba(0,0,0,.25)}
 

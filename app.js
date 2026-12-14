@@ -135,8 +135,8 @@ function readout(list, now) {
 const MAJOR = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
 const MINOR = [6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
 const TONICS = ["do","do♯","re","mi♭","mi","fa","fa♯","sol","la♭","la","si♭","si"];
-const mood = {notes: [], kind: null, key: "", rgb: null, tension: 0, valence: 0};
-function resetMood() { Object.assign(mood, {notes: [], kind: null, key: "", rgb: null, tension: 0, valence: 0}); $("rMood").textContent = "–"; }
+const mood = {notes: [], first: null, kind: null, key: "", rgb: null, tension: 0, valence: 0};
+function resetMood() { Object.assign(mood, {notes: [], first: null, kind: null, key: "", rgb: null, tension: 0, valence: 0}); $("rMood").textContent = "–"; }
 function correlate(w, profile, tonic) {
   let mw = 0, mp = 0;
   for (let i = 0; i < 12; i++) { mw += w[i] / 12; mp += profile[i] / 12; }
@@ -147,6 +147,22 @@ function correlate(w, profile, tonic) {
   }
   return a ? top / Math.sqrt(a * b) : 0;
 }
+/* Tension: combinaciones asperas en la linea de la melodia (con las ultimas 4 notas). Las escalas mayor y menor
+   no contienen ninguna: tritono, septima mayor o novena menor de un salto, dos semitonos seguidos (cromatismo),
+   ir y venir de semitono (mi fa mi fa) y acorde disminuido (si re fa). */
+function tensionIn(list) {
+  const p = list.map(o => o.midi), n = p.length - 1;
+  const near = i => list[i].t0 - list[i - 1].t0 < 2500;      /* tras una pausa empieza otra frase */
+  for (let i = Math.max(1, n - 3); i <= n; i++) {
+    if (!near(i)) continue;
+    const d = p[i] - p[i - 1], a = Math.abs(d);
+    if (a === 6 || a === 11 || a === 13) return true;
+    if (i < 2 || !near(i - 1)) continue;
+    if ((a === 1 || a === 3) && p[i - 1] - p[i - 2] === d) return true;
+    if (a === 1 && i >= 3 && p[i] === p[i - 2] && p[i - 1] === p[i - 3]) return true;
+  }
+  return false;
+}
 function judge(now) {
   mood.notes = mood.notes.filter(o => !o.end || now - o.end < 7000).slice(-24);
   const list = mood.notes, w = new Array(12).fill(0);
@@ -154,14 +170,19 @@ function judge(now) {
     const dur = ((o.end || now) - o.t0) / 1000, age = o.end ? (now - o.end) / 1000 : 0;
     w[((o.midi % 12) + 12) % 12] += (0.25 + Math.min(dur, 1.5)) * Math.exp(-age / 5);
   }
+  if (mood.first === null && list.length) mood.first = ((list[0].midi % 12) + 12) % 12;
+  if (tensionIn(list)) { mood.kind = "tensa"; mood.key = "disonancia"; return; }
+  if (mood.kind === "tensa") mood.kind = null;
   if (w.filter(v => v > 0).length < 3) return;      /* con una o dos notas no se puede saber */
   let major = {r: -2}, minor = {r: -2};
   for (let k = 0; k < 12; k++) {
     const M = correlate(w, MAJOR, k), m = correlate(w, MINOR, k);
-    if (M > major.r) major = {r: M, k};
-    if (m > minor.r) minor = {r: m, k};
+    /* do mayor y la menor usan las mismas notas: decide tambien la nota con la que empieza la melodia */
+    const home = k === mood.first ? 0.2 : 0;
+    if (M + home > major.r) major = {r: M + home, k};
+    if (m + home > minor.r) minor = {r: m + home, k};
   }
-  /* tensa = atonal: ninguna escala mayor o menor explica las notas.
+  /* atonal (color neutro): ninguna escala mayor o menor explica las notas.
      Se mide que parte queda fuera de la escala que mejor encaja. */
   const sum = w.reduce((a, v) => a + v, 0);
   let out = sum;
@@ -169,12 +190,12 @@ function judge(now) {
     for (const scale of [[0,2,4,5,7,9,11], [0,2,3,5,7,8,10,11]])
       out = Math.min(out, w.reduce((a, v, i) => scale.includes((i - k + 12) % 12) ? a : a + v, 0));
   mood.tension = out / sum;
-  const tense = mood.tension > (mood.kind === "tensa" ? 0.12 : 0.17) && w.filter(v => v > 0).length >= 5;
+  const tense = mood.tension > (mood.kind === "neutra" ? 0.12 : 0.17) && w.filter(v => v > 0).length >= 5;
   /* alegre = escala mayor, triste = escala menor (la velocidad no cuenta) */
   mood.valence = major.r - minor.r;                          /* positivo: mayor; negativo: menor */
   /* un pequeno margen evita que el color parpadee cuando hay duda */
-  const isMajor = mood.valence > (mood.kind === "alegre" ? -0.02 : mood.kind === "triste" ? 0.02 : 0);
-  mood.kind = tense ? "tensa" : isMajor ? "alegre" : "triste";
+  const isMajor = mood.valence > (mood.kind === "alegre" ? -0.15 : mood.kind === "triste" ? 0.15 : 0);
+  mood.kind = tense ? "neutra" : isMajor ? "alegre" : "triste";
   mood.key = tense ? "atonal" : TONICS[isMajor ? major.k : minor.k] + (isMajor ? " mayor" : " menor");
 }
 /* colores de cada caracter: [color base, mancha interior] como en la referencia */
@@ -201,7 +222,8 @@ function paint(now, dt) {
   const choice = $("colorMode").value;
   const kind = colorKind();
   const root = document.documentElement;       /* los botones seleccionados se tiñen con la paleta que suena */
-  if (root.dataset.mood !== (kind || "neutra")) root.dataset.mood = kind || "neutra";
+  const tint = choice === "auto" ? mood.kind || "nada" : kind || "nada";   /* gris mientras no suena nada */
+  if (root.dataset.mood !== tint) root.dataset.mood = tint;
   if (live.length) $("rMood").textContent = choice === "off" ? "sin color" : !mood.kind && choice === "auto" ? "escuchando…" : cap(kind) + (choice === "auto" ? " · " + cap(mood.key.replace("♯", "#").replace("♭", "b")) : "");
 }
 
@@ -385,10 +407,46 @@ function pickNotes(mag, rate) {
    Cada tecla o cuerda empieza con un golpe. Solo entonces se crea una nota, mirando lo que ha APARECIDO
    respecto a justo antes del golpe: asi no salen notas de mas por armonicos o por las que aun resuenan,
    y una nota repetida vuelve a contar. La nota dura mientras su frecuencia siga sonando. */
-const KEYS = {wait: 95, gap: 110, rise: 2, floor: 8, fresh: 0.35, hold: 0.22};
-const keys = {prev: null, hist: [], last: -1e9, pending: [], armed: true};
-function keysReset() { keys.prev = null; keys.hist = []; keys.last = -1e9; keys.pending = []; keys.armed = true; }
+const KEYS = {wait: 130, gap: 110, rise: 2, floor: 8, fresh: 0.35, hold: 0.22, again: 0.85};
+const keys = {prev: null, hist: [], last: -1e9, pending: [], armed: true, tune: [], done: null, midi: null, quiet: 0};
+function keysReset() { keys.prev = null; keys.hist = []; keys.last = -1e9; keys.pending = []; keys.armed = true; keys.tune = []; keys.done = null; keys.midi = null; keys.quiet = 0; }
 const around = (mag, f, rate) => { const k = Math.round(f * 8192 / rate); let m = 0; for (let j = k - 1; j <= k + 1; j++) m = Math.max(m, mag[j] || 0); return m; };
+/* La altura de la nota recien tocada se mide ademas sobre la onda (YIN), que no se confunde con los armonicos:
+   sin esto un do podia leerse como su quinta (sol) si el sonido tenia la fundamental floja. Solo vale si
+   esa nota esta de verdad entre lo que acaba de aparecer; si no (acordes), manda el analisis del espectro. */
+function withPitch(found, diff, buf, rate) {
+  const y = detectPitch(buf.subarray(buf.length - 2048 - Math.ceil(rate / (prof.fmin * 0.94))), rate);
+  if (!y || y < prof.fmin * 0.97 || y > prof.fmax * 1.03) return found;
+  let max = 0;
+  for (let k = 9; k < diff.length; k++) max = Math.max(max, diff[k]);
+  const at = f => { const k = Math.round(f * 8192 / rate); let m = 0; for (let j = k - 2; j <= k + 2; j++) m = Math.max(m, diff[j] || 0); return m; };
+  const partials = [1, 2, 3, 4, 5].filter(h => at(y * h) > max * 0.06).length;
+  if (partials < 4 && at(y) < max * 0.5) return found;
+  const midi = Math.round(69 + 12 * Math.log2(y / 440));
+  const others = found.filter(f => { const h = f.freq / y, n = Math.round(h); return f.midi !== midi && !(n >= 1 && n <= 8 && n !== 4 && Math.abs(h - n) < n * 0.025); });
+  return [{midi, freq: y, share: 1}, ...others];
+}
+/* Como un afinador: si no se ha notado ningun golpe (ataque suave, sonido flojo o lejos del micro) pero hay
+   una nota clara y estable durante 160 ms, se escribe igualmente. No repite la que se acaba de apagar. */
+function tuner(buf, rate, rms, now, busy) {
+  if (rms <= gate()) {                     /* solo tras un silencio de verdad puede volver a escribirse la misma nota */
+    keys.tune = []; keys.quiet = keys.quiet || now;
+    if (now - keys.quiet > 600) keys.done = null;
+    return;
+  }
+  keys.quiet = 0;
+  if (busy) { keys.tune = []; return; }
+  const y = detectPitch(buf.subarray(buf.length - 2048 - Math.ceil(rate / (prof.fmin * 0.94))), rate);
+  if (!y || y < prof.fmin * 0.97 || y > prof.fmax * 1.03) { keys.tune = []; return; }
+  const midi = Math.round(69 + 12 * Math.log2(y / 440));
+  if (keys.tune.length && keys.tune[0].midi !== midi) keys.tune = [];
+  keys.tune.push({t: now, midi});
+  if (now - keys.tune[0].t < 160 || midi === keys.done) return;
+  const note = startVoice(midi, rms, now);
+  note.t0 = keys.tune[0].t; note.hz = y;
+  voices.set(midi, {note, freq: y, share: 1, peak: 0, born: now, low: 0});
+  keys.tune = [];
+}
 function listenKeys(buf, rate, rms, now, dt) {
   /* 1. golpe: sube de repente el contenido del espectro corto */
   const s = spectrum(buf, rate, 1024), cur = s.map(v => Math.log(1 + 200 * v));
@@ -405,17 +463,25 @@ function listenKeys(buf, rate, rms, now, dt) {
   if (!over) keys.armed = true;
 
   const sounding_ = [...voices.values()].some(v => v.note);
+  tuner(buf, rate, rms, now, sounding_ || keys.pending.length > 0);
   if (!sounding_ && !keys.pending.length) { readout(sounding(), now); return; }
   const mag = spectrum(buf, rate, 8192);
   /* 2. un momento despues del golpe: que notas nuevas hay */
   while (keys.pending.length && now - keys.pending[0].t >= KEYS.wait) {
     const p = keys.pending.shift(), diff = mag.map((v, k) => Math.max(0, v - p.before[k] * 0.9));
-    let found = pickNotes(diff, rate).filter(f => f.share >= KEYS.fresh);
+    let found = withPitch(pickNotes(diff.slice(), rate).filter(f => f.share >= KEYS.fresh), diff, buf, rate);
     if (mode === "one") found = found.slice(0, 1);
     for (const f of found) {
+      /* la misma nota otra vez solo cuenta si de verdad ha vuelto a sonar: soltar la tecla tambien hace ruido */
+      if (f.midi === keys.midi) {
+        let now_ = 0, had = 0;
+        for (const h of [1, 2, 3]) { now_ += around(mag, f.freq * h, rate); had += around(p.before, f.freq * h, rate); }
+        if (now_ < had * KEYS.again) continue;
+      }
+      keys.midi = f.midi;
       if (mode === "one") for (const [m, v] of voices) if (v.note) { finish(v.note, p.t); voices.delete(m); }
       const old = voices.get(f.midi);
-      if (old && old.note && p.t - old.born < 160) continue;       /* el mismo golpe contado dos veces */
+      if (old && old.note && p.t - old.born < 250) continue;       /* el mismo golpe contado dos veces */
       if (old && old.note) finish(old.note, p.t);
       const note = startVoice(f.midi, rms * (0.45 + 0.55 * f.share), now);
       note.t0 = p.t - 20; note.hz = f.freq;
@@ -429,7 +495,7 @@ function listenKeys(buf, rate, rms, now, dt) {
     const e = around(mag, v.freq, rate) + around(mag, v.freq * 2, rate) * 0.5;
     v.peak = Math.max(v.peak, e);
     if (e < v.peak * KEYS.hold || rms <= gate()) v.low = v.low || now; else v.low = 0;
-    if (v.low && now - v.low > 90 && now - v.born > 160) { finish(v.note, v.low); voices.delete(midi); continue; }
+    if (v.low && now - v.low > 90 && now - v.born > 160) { finish(v.note, v.low); voices.delete(midi); keys.done = midi; continue; }
     refresh(v.note, level * (0.55 + 0.45 * v.share), now, dt);
   }
   readout(sounding(), now);
@@ -446,7 +512,12 @@ function analyse(buf, rate, now, dt) {
     listen(rms > gate() ? detectPitch(recent, rate) : 0, rms, now, dt);
   } else {
     const struck = attack(buf, rate, dt);
-    listenMany(rms > gate() ? detectChord(buf, rate) : [], rms, now, dt, struck);
+    let found = [];
+    if (rms > gate()) { const mag = spectrum(buf, rate, 8192); found = pickNotes(mag.slice(), rate);
+      const single = withPitch(found, mag, buf, rate);
+      if (single.length === 1 && [...voices].every(([m, v]) => !v.note || m === single[0].midi)) found = single;               /* suena una sola nota: manda la altura medida en la onda */
+    }
+    listenMany(found, rms, now, dt, struck);
   }
   paint(now, dt);
 }
