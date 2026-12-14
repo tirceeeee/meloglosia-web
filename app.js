@@ -10,6 +10,7 @@ const PROFILES = {
   voz:      {name:"Voz",                 fmin:80,  fmax:1100, mode:"one",  sens:70, clear:0.2,  hold:4, sub:0.45, k:1},
   piano:    {name:"Piano / teclado",     fmin:55,  fmax:2100, mode:"many", sens:75, clear:0.15, hold:3, quick:true, sub:0.45, k:1},
   guitarra: {name:"Guitarra",            fmin:75,  fmax:1350, mode:"many", sens:75, clear:0.15, hold:3, quick:true, sub:0.45, k:1},
+  arpa:     {name:"Arpa",                fmin:40,  fmax:2100, mode:"many", sens:75, clear:0.15, hold:3, quick:true, sub:0.45, k:1},
   bajo:     {name:"Bajo / contrabajo",   fmin:38,  fmax:400,  mode:"one",  sens:70, clear:0.15, hold:3, sub:0.3, k:0.7},
   flauta:   {name:"Flauta",              fmin:240, fmax:2200, mode:"one",  sens:75, clear:0.15, hold:3, sub:0.8, k:0.6},
   violin:   {name:"Violín",              fmin:185, fmax:2200, mode:"one",  sens:75, clear:0.18, hold:4, sub:0.6, k:0.8},
