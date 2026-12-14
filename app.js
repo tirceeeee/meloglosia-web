@@ -139,7 +139,7 @@ function push(o) {
   judge(o.t0);
   o.kind = colorKind();                        /* el color se decide al nacer la nota y ya no cambia */
   notes.push(o);
-  if (notes.length > 400) notes.shift();
+  if (notes.length > 5000) notes.shift();        /* se guardan enteras las melodias largas */
   $("hint").style.display = "none";
 }
 function finish(o, now) {
@@ -891,13 +891,14 @@ function recAudio() {                       /* recoge lo grabado hasta ahora sin
 }
 /* imagen con todos los glifos: se dibuja a mas resolucion y el filtro de lava se escala igual,
    para que las notas se fundan como en la pantalla */
-function melodyImage() {
-  if (!notes.length) return null;
-  const x0 = Math.min(...notes.map(o => o.x)), x1 = Math.max(...notes.map(right));
-  const y0 = Math.min(...notes.map(o => o.y + o.top * o.s)), y1 = Math.max(...notes.map(o => o.y + o.bot * o.s));
+function melodyImage(part) {
+  const x0 = Math.min(...part.map(o => o.x)), x1 = Math.max(...part.map(right));
+  const y0 = Math.min(...part.map(o => o.y + o.top * o.s)), y1 = Math.max(...part.map(o => o.y + o.bot * o.s));
   const pad = 160, screenScale = isVertical() ? cv.clientWidth / BAND : (cv.clientHeight || 554) / WORLD_H;
-  const S = Math.min(0.5, 7000 / (x1 - x0 + 2 * pad));               /* px por unidad (ancho maximo 7000 px) */
-  const keep = {w: cv.style.width, h: cv.style.height, camera};
+  /* 0,6 px por unidad en cualquier pantalla: un fragmento nunca pasa de unos 5000 px de ancho */
+  const S = Math.min(0.6, 5400 / (x1 - x0 + 2 * pad)) / Math.min(2, window.devicePixelRatio || 1);
+  const keep = {w: cv.style.width, h: cv.style.height, camera, camGoal};
+  only = new Set(part); drawnKey = "";
   cv.style.width = Math.round((x1 - x0 + 2 * pad) * S) + "px"; cv.style.height = Math.round(WORLD_H * S) + "px";
   exporting = true; camera = x0 - pad; draw(0);
   const k = cv.width / cv.clientWidth * S, ratio = k / screenScale;
@@ -912,7 +913,8 @@ function melodyImage() {
   const fx = full.getContext("2d");
   fx.filter = "url(#lavaSave)"; fx.drawImage(cv, 0, 0); fx.filter = "none";
   f.remove();
-  exporting = false; cv.style.width = keep.w; cv.style.height = keep.h; camera = keep.camera; draw(0);
+  exporting = false; only = null; drawnKey = "";
+  cv.style.width = keep.w; cv.style.height = keep.h; camera = keep.camera; camGoal = keep.camGoal; draw(0);
   const m = 120 * k, sy = Math.max(0, y0 * k - m), sh = Math.min(full.height - sy, (y1 - y0) * k + 2 * m);
   const out = document.createElement("canvas"); out.width = full.width; out.height = Math.round(sh);
   const ox = out.getContext("2d");
@@ -925,15 +927,76 @@ function download(blob, name) {
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
+/* la melodia se parte en fragmentos: se corta en las pausas largas y, si no hay ninguna, antes de que la
+   imagen sea demasiado ancha (entonces por la pausa mayor de la segunda mitad) */
+const CUT = {pause: 1500, notes: 4, width: 8000};     /* ms de silencio, notas minimas y ancho maximo */
+function fragments(list) {
+  const parts = [];
+  let part = [], gaps = [], end = 0;                   /* gaps[i] = silencio antes de part[i] */
+  for (const o of list) {
+    const gap = part.length ? Math.max(0, o.t0 - end) : 0;
+    if (part.length >= CUT.notes && gap >= CUT.pause) { parts.push(part); part = []; gaps = []; }
+    else if (part.length > 1 && right(o) - part[0].x > CUT.width) {
+      let at = part.length;
+      for (let k = Math.ceil(part.length / 2); k < part.length; k++) if (gaps[k] > 120 && (at === part.length || gaps[k] > gaps[at])) at = k;
+      parts.push(part.slice(0, at)); part = part.slice(at); gaps = gaps.slice(at);
+    }
+    gaps.push(gap); part.push(o);
+    end = Math.max(end, o.end || performance.now());
+  }
+  if (part.length) parts.push(part);
+  return parts;
+}
+/* varios archivos en un solo ZIP (sin comprimir): los navegadores bloquean las descargas seguidas */
+const CRC = Array.from({length: 256}, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+async function zip(files) {
+  const out = [], index = [];
+  let at = 0;
+  for (const [name, blob] of files) {
+    const data = new Uint8Array(await blob.arrayBuffer()), id = new TextEncoder().encode(name);
+    let c = 0xffffffff;
+    for (let i = 0; i < data.length; i++) c = CRC[(c ^ data[i]) & 255] ^ (c >>> 8);
+    c = (c ^ 0xffffffff) >>> 0;
+    const head = new DataView(new ArrayBuffer(30)), entry = new DataView(new ArrayBuffer(46));
+    head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true); head.setUint16(12, 33, true);
+    head.setUint32(14, c, true); head.setUint32(18, data.length, true); head.setUint32(22, data.length, true); head.setUint16(26, id.length, true);
+    entry.setUint32(0, 0x02014b50, true); entry.setUint16(4, 20, true); entry.setUint16(6, 20, true); entry.setUint16(14, 33, true);
+    entry.setUint32(16, c, true); entry.setUint32(20, data.length, true); entry.setUint32(24, data.length, true); entry.setUint16(28, id.length, true);
+    entry.setUint32(42, at, true);
+    out.push(head.buffer, id, data); index.push(entry.buffer, id);
+    at += 30 + id.length + data.length;
+  }
+  const size = index.reduce((s, b) => s + b.byteLength, 0), tail = new DataView(new ArrayBuffer(22));
+  tail.setUint32(0, 0x06054b50, true); tail.setUint16(8, files.length, true); tail.setUint16(10, files.length, true);
+  tail.setUint32(12, size, true); tail.setUint32(16, at, true);
+  return new Blob([...out, ...index, tail.buffer], {type: "application/zip"});
+}
+let saving = false;
 $("save").onclick = async () => {
+  if (saving) return;
   if (!notes.length && !rec.chunks.length) { $("msg").textContent = "Todavía no hay nada que guardar: haz sonar algo primero."; return; }
-  const d = new Date(), two = n => String(n).padStart(2, "0");
-  const name = "meloglosia_" + d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + "_" + two(d.getHours()) + "-" + two(d.getMinutes()) + "-" + two(d.getSeconds());
-  const [audio, image] = await Promise.all([recAudio(), melodyImage()]);
-  const ext = /ogg/.test(rec.type) ? "ogg" : /mp4/.test(rec.type) ? "m4a" : "webm";
-  if (image) download(image, name + "_glifos.png");
-  if (audio && audio.size) setTimeout(() => download(audio, name + "_audio." + ext), 300);
-  $("msg").textContent = "Guardado: " + [image && "imagen de los glifos", audio && audio.size && "audio"].filter(Boolean).join(" y ") + " (" + name + ").";
+  saving = true;
+  try {
+    const d = new Date(), two = n => String(n).padStart(2, "0");
+    const name = "meloglosia_" + d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + "_" + two(d.getHours()) + "-" + two(d.getMinutes()) + "-" + two(d.getSeconds());
+    const audio = await recAudio(), parts = fragments(notes.slice()), files = [];
+    const ext = /ogg/.test(rec.type) ? "ogg" : /mp4/.test(rec.type) ? "m4a" : "webm";
+    let lost = 0;
+    for (let i = 0; i < parts.length; i++) {
+      $("msg").textContent = "Preparando imagen " + (i + 1) + " de " + parts.length + "…";
+      await new Promise(done => setTimeout(done, 0));
+      const image = await melodyImage(parts[i]);
+      if (image) files.push([name + (parts.length > 1 ? "_" + two(i + 1) : "") + "_glifos.png", image]); else lost++;
+    }
+    if (audio && audio.size) files.push([name + "_audio." + ext, audio]);
+    if (!files.length) throw new Error("vacio");
+    if (parts.length > 1) download(await zip(files), name + ".zip");
+    else files.forEach(([file, blob], i) => setTimeout(() => download(blob, file), i * 300));
+    $("msg").textContent = (parts.length > 1 ? "Guardado en un ZIP: " + (parts.length - lost) + " imágenes" + (audio && audio.size ? " y el audio" : "") : "Guardado")
+      + " (" + name + ")." + (lost ? " No se pudieron crear " + lost + " imágenes." : "");
+  } catch (e) {
+    $("msg").textContent = "No se ha podido guardar la melodía (" + e.message + ").";
+  } finally { saving = false; }
 };
 
 /* ---------- dibujo ---------- */
@@ -985,7 +1048,7 @@ function fillGlyph(o) {
 }
 const cv = $("cv"), g = cv.getContext("2d");
 /* movil (pantalla estrecha): las notas se escriben de arriba hacia abajo y los glifos van girados 90 grados, como en el diseño responsive de Figma */
-let exporting = false;
+let exporting = false, only = null;                  /* al guardar: solo las notas del fragmento */
 const isVertical = () => !exporting && window.innerWidth <= 700;
 const BAND = 1750;                                    /* alto del mundo que cabe a lo ancho en vertical (la franja donde caen las notas) */
 function draw(dt) {
@@ -1006,8 +1069,8 @@ function draw(dt) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, cv.width, cv.height);
   for (const o of notes) {
-    if (right(o) < camera - 100 || o.x > camera + view + 100) continue;
-    if ($("links").checked && o.prev) {
+    if (right(o) < camera - 100 || o.x > camera + view + 100 || (only && !only.has(o))) continue;
+    if ($("links").checked && o.prev && (!only || only.has(o.prev))) {
       g.setTransform(...(vert ? [0, scale * dpr, -scale * dpr, 0, cx0 * dpr, -camera * scale * dpr] : [scale * dpr, 0, 0, scale * dpr, -camera * scale * dpr, 0]));
       link(o.prev, o);
     }
