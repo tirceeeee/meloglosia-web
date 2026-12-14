@@ -18,8 +18,8 @@
   document.addEventListener("click", e => { if (!list.contains(e.target)) close(); if (!$("more").contains(e.target) && e.target !== $("moreBtn")) closeMore(); });
 
   /* ---- reproducir / pausa ---- */
-  const PLAY = '<svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="#1c1a1f" stroke-width="2.6" stroke-linejoin="round"><path d="M7 4.5v21l18-10.5z"/></svg>';
-  const PAUSE = '<svg width="26" height="30" viewBox="0 0 26 30" fill="none" stroke="#1c1a1f" stroke-width="3.2" stroke-linecap="round"><path d="M7 4v22M19 4v22"/></svg>';
+  const PLAY = '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32" fill="#1c1a1f"><path fill-rule="evenodd" d="M9 4.5c0-2 2.200-3.100 3.800-2L28.500 13.300c2 1.400 2 4 0 5.400L12.800 29.500c-1.600 1.100-3.800 0-3.800-2zM16.500 12.600a3.400 3.400 0 1 0 0 6.800 3.400 3.400 0 1 0 0-6.800z"/><circle cx="4" cy="16" r="2.600"/></svg>';
+  const PAUSE = '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32" fill="#1c1a1f"><path fill-rule="evenodd" d="M4 7a5 5 0 0 1 10 0v18a5 5 0 0 1-10 0zM7.6 7.9a1.4 1.4 0 0 1 2.8 0v8.2a1.4 1.4 0 0 1-2.8 0zM18 7a5 5 0 0 1 10 0v18a5 5 0 0 1-10 0zM21.6 15.9a1.4 1.4 0 0 1 2.8 0v8.2a1.4 1.4 0 0 1-2.8 0z"/></svg>';
   const pp = $("pp");
   let last = null, shown = null;
   $("mic").addEventListener("click", () => { last = "mic"; });
