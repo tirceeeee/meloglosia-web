@@ -18,9 +18,11 @@ button.glass:active,label.glass:active{transform:translateY(1px)}
 #instrList,#more{backdrop-filter:blur(12px) saturate(1.25);-webkit-backdrop-filter:blur(12px) saturate(1.25);background:linear-gradient(135deg,rgba(255,255,255,.4),rgba(255,255,255,.12))}
 /* pastillas y botones: la lente (filtro #lens) deforma lo que hay por debajo en los bordes, como el efecto Glass de Figma */
 .pill,#instrList button{backdrop-filter:url(#lens) blur(1px) saturate(1.35);-webkit-backdrop-filter:url(#lens) blur(1px) saturate(1.35)}
+/* botones: la misma sombra de Figma «responsive mobile» (0 4px 4px al 25 %) en movil y en ordenador */
+.pill.glass,#instrList button{box-shadow:inset 1.5px 1.5px 1.5px rgba(255,255,255,.85),inset -1px -1.5px 2px rgba(255,255,255,.35),inset 0 0 0 .5px rgba(255,255,255,.5),0 4px 4px rgba(0,0,0,.25)}
 /* seleccionado: cristal naranja */
-.glass.on,.glass.sel{background:linear-gradient(135deg,rgba(255,122,31,.62),rgba(255,122,31,.26) 60%,rgba(255,176,120,.3));
-  box-shadow:inset 1.5px 1.5px 1.5px rgba(255,255,255,.85),inset -1px -1.5px 2px rgba(255,200,150,.55),inset 0 0 0 .5px rgba(255,255,255,.55),0 5px 14px rgba(255,122,31,.25),0 .5px 1px rgba(0,0,0,.10)}
+.glass.on,.glass.sel,.pill.glass.on,.pill.glass.sel{background:linear-gradient(135deg,rgba(255,122,31,.62),rgba(255,122,31,.26) 60%,rgba(255,176,120,.3));
+  box-shadow:inset 1.5px 1.5px 1.5px rgba(255,255,255,.85),inset -1px -1.5px 2px rgba(255,200,150,.55),inset 0 0 0 .5px rgba(255,255,255,.55),0 4px 4px rgba(0,0,0,.25)}
 
 /* ---- pagina del lienzo ---- */
 #stage{position:fixed;inset:0;background:var(--bg)}
@@ -53,8 +55,8 @@ button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--mut)}
 .dd{position:relative}
 #instrList{position:absolute;left:0;top:42px;width:164px;padding:6px 5px;display:none;flex-direction:column;gap:6px;z-index:10;border-radius:21px}
 #instrList.open{display:flex}
-#instrList button{height:29px;border:0;border-radius:21px;padding:0 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;background:linear-gradient(135deg,rgba(255,255,255,.4),rgba(255,255,255,.06));box-shadow:inset 1px 1px 1.5px rgba(255,255,255,.85),0 2px 5px rgba(0,0,0,.06)}
-#instrList button.sel{background:linear-gradient(135deg,rgba(255,122,31,.65),rgba(255,122,31,.28));box-shadow:inset 1px 1px 1.5px rgba(255,255,255,.85),0 2px 7px rgba(255,122,31,.25)}
+#instrList button{height:29px;border:0;border-radius:21px;padding:0 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;background:linear-gradient(135deg,rgba(255,255,255,.4),rgba(255,255,255,.06));box-shadow:inset 1px 1px 1.5px rgba(255,255,255,.85),0 4px 4px rgba(0,0,0,.25)}
+#instrList button.sel{background:linear-gradient(135deg,rgba(255,122,31,.65),rgba(255,122,31,.28));box-shadow:inset 1px 1px 1.5px rgba(255,255,255,.85),0 4px 4px rgba(0,0,0,.25)}
 
 /* mensaje de estado */
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;max-width:80vw;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-align:center}
