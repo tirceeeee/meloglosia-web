@@ -20,40 +20,77 @@ let prof = PROFILES.general;
 const $ = i => document.getElementById(i);
 
 /* duracion sin fin: todo lo que esta a la derecha del corte se desplaza L */
-/* formas: los bloques de la version 2 (las mismas que en Figma y FontLab) */
-const formStyle = () => "2";
 let sceneVersion = 0, drawnVersion = -1, drawnKey = "";   /* para no repintar el lienzo cuando nada cambia */
+/* ---------- las formas son las de Figma ----------
+   Cada nota (do...si, grave, medio o agudo) tiene en Figma diez variantes. Manda la alteracion (bemol o
+   sostenido), luego la duracion (alargado), el ritmo (estrecho o ancho) y el volumen. */
+const FIGMA_REG = {low: "grave", mid: "medio", high: "agudo"};
+const rowOf = name => { const [n, r] = name.split("."); return n.toUpperCase() + "_" + FIGMA_REG[r]; };
+function variantOf(o) {
+  const alt = o.altTarget, loud = Math.max(o.loud, o.level);
+  if (alt > 0) return "sostenido";
+  if (alt < 0) return "bemol";
+  if (o.L > 220) return "alargado";
+  if (o.wdth < 88) return "estrecho";
+  if (o.wdth > 112) return "ancho";
+  return loud >= 0.85 ? "expandido" : loud >= 0.7 ? "grueso" : loud <= 0.12 ? "contraído" : loud <= 0.25 ? "fino" : "original";
+}
+/* trazado SVG de Figma -> poligonos (se calcula una vez por forma) */
+const polyCache = {};
+function figmaPolys(key) {
+  if (polyCache[key]) return polyCache[key];
+  const t = FIGMA_FORMS[key][2].match(/[MLCQZmlcqz]|-?\d+(\.\d+)?/g), loops = [];
+  let i = 0, x = 0, y = 0, loop = null;
+  while (i < t.length) {
+    const c = t[i++], C = c.toUpperCase();
+    if (C === "Z") { if (loop) { [x, y] = loop[0]; } continue; }
+    const rel = c !== C, p = [];
+    for (let k = 0; k < (C === "C" ? 6 : C === "Q" ? 4 : 2); k++) p.push(+t[i++] + (rel ? (k % 2 ? y : x) : 0));
+    if (C === "M") { loop = [[p[0], p[1]]]; loops.push(loop); }
+    else if (C === "L") loop.push([p[0], p[1]]);
+    else for (let s = 1; s <= 12; s++) {
+      const u = s / 12, v = 1 - u;
+      loop.push(C === "C"
+        ? [v * v * v * x + 3 * v * v * u * p[0] + 3 * v * u * u * p[2] + u * u * u * p[4], v * v * v * y + 3 * v * v * u * p[1] + 3 * v * u * u * p[3] + u * u * u * p[5]]
+        : [v * v * x + 2 * v * u * p[0] + u * u * p[2], v * v * y + 2 * v * u * p[1] + u * u * p[3]]);
+    }
+    x = p[p.length - 2]; y = p[p.length - 1];
+  }
+  return polyCache[key] = loops;
+}
 function build(note) {
-  const v2 = formStyle() === "2";
-  const polys = v2 ? blockPolys(note.name, note.wdth, note.wght, note.expn, note.alt, note.L, !note.path)
-                   : clean(outline(note.name, note.wdth, note.wght, note.expn, note.alt).map(flatten), +$("clean").value);
-  if (!polys) return;                            /* se sigue con la forma anterior hasta el siguiente cuadro */
+  const variant = variantOf(note), key = rowOf(note.name) + "_" + variant;
+  const sustained = variant === "alargado";
+  const sig = key + "|" + (sustained ? Math.round(note.L) : 0);
+  if (note.sig === sig) return;                  /* la misma forma que ya tiene */
+  note.sig = sig;
+  let polys = figmaPolys(key);
+  if (sustained) {                               /* la forma alargada de Figma, tan larga como dure la nota */
+    const k = (FIGMA_FORMS[rowOf(note.name) + "_original"][0] + note.L) / FIGMA_FORMS[key][0];
+    polys = polys.map(loop => loop.map(([x, y]) => [x * k, y]));
+  }
   sceneVersion++;
-  const L = v2 ? 0 : note.L;                     /* en la version 2 el alargamiento ya va dentro del bloque */
   let x0 = 1e9, x1 = -1e9;
   for (const pl of polys) for (const p of pl) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
-  const cut = v2 ? 1e9 : x0 + D[note.name].cut * (x1 - x0);
   const path = new Path2D();
   for (const pl of polys) {
-    pl.forEach(([x, y], i) => {
-      const px = (x > cut ? x + L : x) - x0;
-      i ? path.lineTo(px, y) : path.moveTo(px, y);
-    });
+    pl.forEach(([x, y], i) => i ? path.lineTo(x - x0, y) : path.moveTo(x - x0, y));
     path.closePath();
   }
   /* alto de la tinta en cada lado del glifo: ahi se apoyan las uniones */
   const side = (lo, hi) => {
     let a = 1e9, b = -1e9;
-    for (const pl of polys) for (const [x, y] of pl) { const px = (x > cut ? x + L : x) - x0; if (px >= lo && px <= hi) { a = Math.min(a, y); b = Math.max(b, y); } }
+    for (const pl of polys) for (const [x, y] of pl) { const px = x - x0; if (px >= lo && px <= hi) { a = Math.min(a, y); b = Math.max(b, y); } }
     return [a, b];
   };
   const edge = (x1 - x0) * 0.22;
   [note.top, note.bot] = side(-1e9, 1e9);
   note.inSide = side(0, edge);
-  note.outSide = side(x1 - x0 + L - edge, 1e9);
+  note.outSide = side(x1 - x0 - edge, 1e9);
   note.path = path;
-  note.rule = v2 ? "evenodd" : "nonzero";      /* los bloques tienen agujeros */
-  note.width = x1 - x0 + L;
+  note.rule = FIGMA_FORMS[key][3] ? "evenodd" : "nonzero";      /* las formas tienen agujeros */
+  note.grad = FIGMA_FORMS[key][4];
+  note.width = x1 - x0;
 }
 
 /* ---------- escena ---------- */
@@ -65,12 +102,13 @@ const sounding = () => mode === "one" ? (current ? [current] : []) : [...voices.
 const right = o => o.x + o.width * o.s;
 const freqOf = midi => 440 * Math.pow(2, (midi - 69) / 12);
 
-/* altura en pantalla: la nota mas grave del instrumento abajo del todo y la mas aguda arriba, semitono a semitono */
+/* altura en pantalla como en un pentagrama: cada nota (do, re, mi...) sube un escalon, del do grave abajo
+   al si agudo arriba; el sostenido o bemol va en la linea de su nota. La ventana son tres octavas. */
 const midiOf = hz => 69 + 12 * Math.log2(hz / 440);
-function heightOf(midi) {
-  const lo = midiOf(prof.fmin), hi = midiOf(prof.fmax), t = clamp((midi - lo) / (hi - lo), 0, 1);
-  const top = WORLD_H * 0.2, bottom = WORLD_H * 0.8 - 526 * 0.68;
-  return top + (1 - t) * (bottom - top);
+const STEP = 65, LOW_LINE = 1750;                      /* alto de cada escalon y sitio del do mas grave */
+function heightOf(n, octave) {                           /* devuelve el CENTRO de la forma */
+  const first = prof === PROFILES.bajo ? 1 : prof === PROFILES.flauta ? 4 : 3;
+  return LOW_LINE - clamp((octave - first) * 7 + n, -2, 22) * STEP;
 }
 function makeNote(midi, level, now) {
   const semi = ((midi % 12) + 12) % 12, octave = Math.floor(midi / 12) - 1;
@@ -81,7 +119,7 @@ function makeNote(midi, level, now) {
   if (lastOnset && now - lastOnset > 90) tempoWidth = 75 + 50 * clamp((now - lastOnset - 180) / 1100, 0, 1);
   lastOnset = now;
   const o = {name: NOTES[n] + "." + REG[r], midi, label: NOTES[n][0].toUpperCase() + NOTES[n].slice(1) + (alt > 0 ? "#" : alt < 0 ? "b" : "") + " " + REG_ES[REG[r]],
-             x: cursor, y: heightOf(midi), s: 0.68, t0: now, L: 0, level, kind: null, seed: n + r, ax: 0.35 + 0.3 * ((n * 7 + r * 3) % 10) / 10, ay: 0.6 - 0.2 * ((n * 3 + r * 5) % 10) / 10,   /* misma mancha que en FontLab y Figma */ loud: level, prev: null, hz: freqOf(midi),
+             x: cursor, line: heightOf(n, octave), y: heightOf(n, octave) - 263 * 0.68, s: 0.68, t0: now, L: 0, level, kind: null, seed: n + r, ax: 0.35 + 0.3 * ((n * 7 + r * 3) % 10) / 10, ay: 0.6 - 0.2 * ((n * 3 + r * 5) % 10) / 10,   /* misma mancha que en FontLab y Figma */ loud: level, prev: null, hz: freqOf(midi),
              wdth: tempoWidth, wght: 100 + 800 * level, expn: 1000 * level, alt, altTarget: alt};     /* la alteracion se aplica desde el principio */
   return o;
 }
@@ -95,6 +133,7 @@ function before(o) {
 }
 function push(o) {
   build(o);
+  o.y = o.line + (o.shift || 0) - (o.top + o.bot) / 2 * o.s;   /* el centro de la forma, justo en su escalon */
   o.prev = before(o);
   mood.notes.push(o);
   judge(o.t0);
@@ -207,8 +246,10 @@ const PALETTES = {
 };
 const INK = "#1d1b1e";
 const colorsOf = o => {
-  const list = o.kind ? PALETTES[o.kind] : null;
-  return list ? list[o.seed % list.length] : [INK, INK];
+  if (!o.kind) return [INK, INK];
+  if (FIGMA_COLORS[o.kind]) return FIGMA_COLORS[o.kind][rowOf(o.name)];   /* los colores de la tabla de Figma */
+  const list = PALETTES[o.kind];
+  return list[o.seed % list.length];
 };
 const cap = t => t.replace(/(^| )(\S)/g, (m, a, b) => a + b.toUpperCase());
 function colorKind() {
@@ -258,6 +299,7 @@ function updateNote(rms, now, dt) {
 function startVoice(midi, rms, now) {
   const o = makeNote(midi, loudness(rms), now);
   o.s = POLY_SCALE;
+  o.y = o.line - 263 * o.s;
   const others = sounding();
   if (column && now - column.t < 130) o.x = column.x;
   else {
@@ -269,9 +311,11 @@ function startVoice(midi, rms, now) {
   const room = 526 * POLY_SCALE + 30, busy = others.filter(v => right(v) > o.x - GAP || v.x >= o.x - GAP);
   const free = y => y >= 0 && y <= WORLD_H - room && busy.every(v => Math.abs(v.y - y) >= room);
   if (!free(o.y)) {
+    /* en un acorde la mas aguda busca sitio hacia arriba y la mas grave hacia abajo */
+    const up = busy.every(v => o.midi > v.midi) ? -1 : 1;
     for (let d = 20; d < WORLD_H; d += 20) {
-      if (free(o.y - d)) { o.y -= d; break; }
-      if (free(o.y + d)) { o.y += d; break; }
+      if (free(o.y + up * d)) { o.shift = up * d; o.y += o.shift; break; }
+      if (free(o.y - up * d)) { o.shift = -up * d; o.y += o.shift; break; }
     }
   }
   push(o);
@@ -924,23 +968,30 @@ function fillGlyph(o) {
   g.fillStyle = baseColor;
   g.fill(o.path, o.rule || "nonzero");
   if (!o.kind) return;
-  const h = o.bot - o.top, cx = o.width * o.ax, cy = o.top + h * o.ay;
-  const glow = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(h, Math.min(o.width, 700)) * 0.42);
+  /* la mancha, colocada como en Figma: la matriz lleva la caja de la forma al degradado; aqui se usa al reves */
+  const h = o.bot - o.top, [p, q, tx, r, s, ty] = o.grad, det = p * s - q * r;
+  g.save();
+  g.clip(o.path, o.rule);
+  g.translate(0, o.top);
+  g.scale(o.width, h);
+  g.transform(s / det, -r / det, -q / det, p / det, (q * ty - s * tx) / det, (r * tx - p * ty) / det);
+  const glow = g.createRadialGradient(0.5, 0.5, 0, 0.5, 0.5, 0.5);
   glow.addColorStop(0, spot);
   glow.addColorStop(0.45, spot + "cc");
   glow.addColorStop(1, spot + "00");
   g.fillStyle = glow;
-  g.fill(o.path, o.rule || "nonzero");
+  g.fillRect(-4, -4, 9, 9);
+  g.restore();
 }
 const cv = $("cv"), g = cv.getContext("2d");
 /* movil (pantalla estrecha): las notas se escriben de arriba hacia abajo y los glifos van girados 90 grados, como en el diseño responsive de Figma */
 let exporting = false;
 const isVertical = () => !exporting && window.innerWidth <= 700;
-const BAND = 1400;                                    /* alto del mundo que cabe a lo ancho en vertical (la franja donde caen las notas) */
+const BAND = 1750;                                    /* alto del mundo que cabe a lo ancho en vertical (la franja donde caen las notas) */
 function draw(dt) {
   const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const vert = isVertical(), scale = vert ? w / BAND : h / WORLD_H, view = (vert ? h : w) / scale, cx0 = w / 2 + scale * WORLD_H * 0.5;
+  const vert = isVertical(), scale = vert ? w / BAND : h / WORLD_H, view = (vert ? h : w) / scale, cx0 = w / 2 + scale * 1100;
   /* base: coordenadas del mundo -> pantalla; en vertical x del mundo (tiempo) baja y y del mundo (altura) va hacia la izquierda */
   const base = (o, s) => vert ? [0, scale * s * dpr, -scale * s * dpr, 0, (cx0 - scale * o.y) * dpr, scale * (o.x - camera) * dpr]
                               : [scale * s * dpr, 0, 0, scale * s * dpr, (o.x - camera) * scale * dpr, o.y * scale * dpr];
@@ -964,7 +1015,6 @@ function draw(dt) {
     fillGlyph(o);
   }
 }
-blockWarm();                       /* prepara en segundo plano las formas de cada nota */
 let frameT = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - frameT) / 1000);
