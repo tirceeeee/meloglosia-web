@@ -200,6 +200,8 @@ function paint(now, dt) {
   judge(now);
   const choice = $("colorMode").value;
   const kind = colorKind();
+  const root = document.documentElement;       /* los botones seleccionados se tiñen con la paleta que suena */
+  if (root.dataset.mood !== (kind || "neutra")) root.dataset.mood = kind || "neutra";
   if (live.length) $("rMood").textContent = choice === "off" ? "sin color" : !mood.kind && choice === "auto" ? "escuchando…" : cap(kind) + (choice === "auto" ? " · " + cap(mood.key.replace("♯", "#").replace("♭", "b")) : "");
 }
 
