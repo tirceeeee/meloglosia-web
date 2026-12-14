@@ -452,7 +452,9 @@ function analyse(buf, rate, now, dt) {
 function loudness(rms) {            /* -42 dB (suave) ... -8 dB (fuerte) -> 0..1 */
   return clamp((20 * Math.log10(rms + 1e-6) + 42) / 34, 0, 1);
 }
-const gate = () => Math.pow(10, (-25 - +$("sens").value * 0.35) / 20);
+/* sensibilidad fija y alta: cualquier sonido por encima de -56 dB se escucha */
+const gate = () => Math.pow(10, -56.5 / 20);
+const MIC_BOOST = 2;      /* el microfono llega flojo (sin volumen automatico): se amplifica unos 6 dB */
 
 /* YIN: frecuencia fundamental, o 0 si no hay una nota clara */
 function detectPitch(buf, rate) {
@@ -573,7 +575,8 @@ $("mic").onclick = async () => {
     if (mine !== session) { stream.getTracks().forEach(t => t.stop()); return; }
     setup();
     const src = ctx.createMediaStreamSource(stream);
-    src.connect(input);
+    const boost = ctx.createGain(); boost.gain.value = MIC_BOOST;
+    src.connect(boost); boost.connect(input);
     cleanup.push(() => { src.disconnect(); stream.getTracks().forEach(t => t.stop()); });
     go($("mic"), mode === "one" ? "Escuchando una melodía: una nota cada vez." : "Escuchando varias notas a la vez.");
   } catch (e) {
@@ -918,7 +921,6 @@ function tuneFilters() {
 function setInstrument(key) {
   prof = PROFILES[key];
   $("instr").value = key;
-  $("sens").value = prof.sens;
   setMode(prof.mode);
   tuneFilters();
 }

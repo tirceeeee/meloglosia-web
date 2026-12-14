@@ -1,5 +1,5 @@
-/* Interfaz del diseño de Figma: desplegable de instrumento, boton reproducir/pausa, sensibilidad y mas opciones.
-   Usa los mismos elementos que app.js (instr, sens, mic, file, stop, clear...), asi que la logica no cambia. */
+/* Interfaz del diseño de Figma: desplegable de instrumento, boton reproducir/pausa, y mas opciones.
+   Usa los mismos elementos que app.js (instr, mic, file, stop, clear...), asi que la logica no cambia. */
 (function () {
   const $ = id => document.getElementById(id);
 
@@ -31,11 +31,9 @@
   function refresh() {
     const on = !!running;
     if (on !== shown) { shown = on; pp.innerHTML = on ? PAUSE : PLAY; pp.setAttribute("aria-label", on ? "Pausa" : "Reproducir"); }
-    const sens = $("sens"); sens.style.setProperty("--p", ((sens.value - sens.min) / (sens.max - sens.min) * 100) + "%");
     mark();
   }
   setInterval(refresh, 150); refresh();
-  $("sens").addEventListener("input", refresh);        /* el color sigue al deslizador al instante */
 
   /* ---- tamaño: el diseño es de 1728 px de ancho; en pantallas mas estrechas se reduce todo en proporcion
      (los margenes y la fila de botones quedan como en el prototipo). Por debajo de 1280 px los botones se reordenan en filas. ---- */
