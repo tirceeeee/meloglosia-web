@@ -81,7 +81,7 @@ function makeNote(midi, level, now) {
   lastOnset = now;
   const o = {name: NOTES[n] + "." + REG[r], midi, label: NOTES[n][0].toUpperCase() + NOTES[n].slice(1) + (alt > 0 ? "#" : alt < 0 ? "b" : "") + " " + REG_ES[REG[r]],
              x: cursor, y: heightOf(midi), s: 0.68, t0: now, L: 0, level, kind: null, seed: n + r, ax: 0.35 + 0.3 * ((n * 7 + r * 3) % 10) / 10, ay: 0.6 - 0.2 * ((n * 3 + r * 5) % 10) / 10,   /* misma mancha que en FontLab y Figma */ loud: level, prev: null, hz: freqOf(midi),
-             wdth: tempoWidth, wght: 100 + 800 * level, expn: 1000 * level, alt: 0, altTarget: alt};
+             wdth: tempoWidth, wght: 100 + 800 * level, expn: 1000 * level, alt, altTarget: alt};     /* la alteracion se aplica desde el principio */
   return o;
 }
 function silenceGap(now) { return lastEnd ? clamp((now - lastEnd) / 1000 * 220, 0, 500) : 0; }
@@ -96,6 +96,8 @@ function push(o) {
   build(o);
   o.prev = before(o);
   mood.notes.push(o);
+  judge(o.t0);
+  o.kind = colorKind();                        /* el color se decide al nacer la nota y ya no cambia */
   notes.push(o);
   if (notes.length > 400) notes.shift();
   $("hint").style.display = "none";
@@ -187,13 +189,16 @@ const colorsOf = o => {
   return list ? list[o.seed % list.length] : [INK, INK];
 };
 const cap = t => t.replace(/(^| )(\S)/g, (m, a, b) => a + b.toUpperCase());
+function colorKind() {
+  const choice = $("colorMode").value;
+  return choice === "auto" ? (mood.kind || "neutra") : choice === "off" ? null : choice;
+}
 function paint(now, dt) {
   const live = sounding();
   if (!live.length && lastEnd && now - lastEnd > 5000) resetMood();   /* tras un silencio largo, melodia nueva */
   judge(now);
   const choice = $("colorMode").value;
-  const kind = choice === "auto" ? (mood.kind || "neutra") : choice === "off" ? null : choice;
-  for (const o of live) o.kind = kind;
+  const kind = colorKind();
   if (live.length) $("rMood").textContent = choice === "off" ? "sin color" : !mood.kind && choice === "auto" ? "escuchando…" : cap(kind) + (choice === "auto" ? " · " + cap(mood.key.replace("♯", "#").replace("♭", "b")) : "");
 }
 

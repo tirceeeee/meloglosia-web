@@ -147,6 +147,18 @@ function blockKeyOf(name, wdth, wght, expn, alt) {
 /* trabajador: los bloques se calculan en segundo plano, asi la reproduccion no se frena */
 const blockWorker = (() => { if (IN_WORKER) return null; try { const w = new Worker("bloques-worker.js"); w.onmessage = e => { const {key, name, hit} = e.data; blockPending.delete(key); if (blockCache.size > 400) blockCache.delete(blockCache.keys().next().value); blockCache.set(key, hit); blockLast[name] = hit; if (typeof sceneVersion !== "undefined") sceneVersion++; }; w.onerror = () => { blockWorkerOk = false; }; return w; } catch (err) { return null; } })();
 let blockWorkerOk = true;
+/* entre los bloques ya calculados de este glifo, el de anchura, peso, expansion y alteracion mas parecidos */
+function blockClosest(p) {
+  const want = p.key.split("|");
+  let best = null, dist = 1e9;
+  for (const [key, hit] of blockCache) {
+    const k = key.split("|");
+    if (k[0] !== want[0]) continue;
+    const d = Math.abs(k[1] - want[1]) / 6 + Math.abs(k[2] - want[2]) / 8 + Math.abs(k[3] - want[3]) / 10 + Math.abs(k[4] - want[4]) * 2;
+    if (d < dist) { dist = d; best = hit; }
+  }
+  return best;
+}
 function blockAsk(p) {
   if (blockPending.has(p.key)) return;
   blockPending.add(p.key);
@@ -164,8 +176,8 @@ function blockPolys(name, wdth, wght, expn, alt, L, force) {
   if (hit) blockLast[name] = hit;
   else if (blockWorker && blockWorkerOk) {
     blockAsk(p);
-    hit = blockLast[name];                          /* mientras llega el bloque exacto se usa el ultimo de este glifo */
-    if (!hit && force) hit = blockCompute(p);
+    if (!force) return null;                        /* la nota conserva la forma que ya tiene hasta que llegue la exacta: nunca se cambia por la de otra */
+    hit = blockClosest(p) || blockCompute(p);       /* al nacer: la variante ya calculada que mas se parece */
   } else {
     if (blockMiss >= 1 && !force) return null;
     blockMiss++;
