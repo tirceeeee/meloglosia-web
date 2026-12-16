@@ -1,0 +1,206 @@
+/* pagina principal: sinopsis, glifos por caracter y banco de pruebas */
+html,body.inicio{height:auto}
+body.inicio{overflow:auto;overflow-x:hidden}
+.inicio .head{z-index:10}
+.inicio main{padding:160px 0 100px}
+.sinopsis,.fin{max-width:1040px;margin-left:auto;margin-right:auto;padding:0 40px}
+.glifos{padding:64px max(clamp(14px,3.9vw,68px),calc((100% - 1456px)/2)) 90px;background:var(--hueso);scroll-margin-top:calc(var(--cab) + 51px)}
+.inicio{--cab:99px}
+.capitulos{position:sticky;top:var(--cab);z-index:9;display:flex;justify-content:center;gap:8px;padding:11px 14px;background:var(--bg);transition:background .35s}
+.capitulos a{display:flex;align-items:center;gap:8px;padding:8px 18px;border-radius:21px;color:var(--fg);text-decoration:none;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 2px 8px rgba(0,0,0,.08);transition:background .25s,color .25s}
+.capitulos a::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--tono)}
+.capitulos a span{font-size:11px;opacity:.65}
+.capitulos a[aria-current="true"]{background:var(--ink);color:#fff}
+.glifos>header h2{font-size:clamp(46px,8vw,104px);line-height:1}
+.glifos>header h2::after{content:"";display:block;width:90px;height:10px;margin-top:16px;border-radius:5px;background:var(--tono)}
+.inicio h2{margin:0 0 12px;font-weight:500;font-size:40px;line-height:1.1}
+.inicio p{margin:0;line-height:1.55}
+.sinopsis{margin-bottom:110px}
+.sinopsis>p{font-size:19px;max-width:760px}
+.reglas{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 34px;margin:46px 0 0}
+.reglas div{border-top:1px solid var(--ink);padding-top:10px}
+.reglas dt{font-size:17px;margin-bottom:6px}
+.reglas dd{margin:0;color:var(--mut);font-size:14px;line-height:1.5}
+.glifos>header{margin-bottom:26px}
+.paleta{display:flex;flex-wrap:wrap;gap:14px;margin-top:18px}
+.paleta span{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mut)}
+.paleta i{width:30px;height:30px;border-radius:50%}
+.escala h3{margin:34px 0 6px;font-weight:500;font-size:13px;color:var(--mut)}
+.fila-glifos{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(2px,3.1vw,54px)}
+.glifo{position:relative;aspect-ratio:1;border:0;padding:0;background:none;cursor:pointer;font:inherit;color:var(--fg)}
+.inicio .glifo canvas{width:100%;height:100%}
+.glifo span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:20px;font-size:clamp(17px,2.1vw,36px);
+  background:rgba(217,217,217,.2);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  box-shadow:inset 1px 1px 1px rgba(255,255,255,.9),inset -1px -1px 1px rgba(255,255,255,.7),inset 0 0 18px rgba(255,255,255,.45),0 2px 10px rgba(0,0,0,.07);
+  opacity:0;transition:opacity .25s}
+.glifo:hover span,.glifo:focus-visible span{opacity:1}
+.registros{display:flex;gap:8px;margin-top:20px}
+.registros button{font:inherit;color:var(--fg);border:0;border-radius:21px;padding:8px 22px;cursor:pointer;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.35));box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 2px 8px rgba(0,0,0,.1)}
+.registros button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.inicio canvas{position:static;inset:auto;filter:none;display:block;width:100%;height:auto}
+.peso-titulo{display:flex;flex-wrap:wrap;justify-content:space-between;width:min(300px,100%);margin:34px 0 6px;font-size:13px}
+.peso-titulo button{font:inherit;border:0;padding:4px 0;background:none;color:var(--mut);cursor:pointer;transition:color .2s}
+.peso-titulo button.on{color:var(--fg)}
+.peso-titulo input{width:100%;margin:2px 0 0;accent-color:var(--ink);cursor:pointer}
+#ficha{width:min(1180px,100vw - 32px);max-height:calc(100dvh - 32px);padding:20px 24px 24px;border:0;border-radius:30px;background:var(--bg);color:var(--fg);box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:auto}
+#ficha::backdrop{background:rgba(217,217,217,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.ficha-barra{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.ficha-barra h2{margin:0;min-width:190px;text-align:center;font-size:30px}
+#cerrar{margin-left:auto}
+.ficha-barra button,.eje-cab button{font:inherit;color:var(--fg);border:0;border-radius:50%;width:38px;height:38px;flex:none;cursor:pointer;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.35));box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 2px 8px rgba(0,0,0,.1)}
+.mesa{display:grid;grid-template-columns:1fr 340px;gap:24px;align-items:start}
+.mesa>canvas{background:#f2ede3;border-radius:22px}
+.mandos{display:flex;flex-direction:column;gap:14px}
+.fila{display:flex;gap:8px}
+.fila label{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--mut)}
+.mandos select,.fila button{font:inherit;color:var(--fg);border:0;border-radius:21px;padding:9px 10px;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.35));box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 2px 8px rgba(0,0,0,.1);cursor:pointer}
+.fila button{flex:1}
+.fila button[aria-pressed="true"],.eje-cab button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.eje{display:flex;flex-direction:column;gap:4px;border-top:1px solid rgba(0,0,0,.14);padding-top:10px}
+.eje-cab{display:flex;align-items:center;gap:8px}
+.eje-cab label{flex:1;font-size:15px}
+.eje-cab i{font-style:normal;font-size:12px;color:var(--mut)}
+.eje-cab output{font-size:13px;width:42px;text-align:right;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.6);border-radius:6px;padding:2px 6px}
+.eje-cab button{width:28px;height:28px;font-size:10px}
+.eje input{width:100%;accent-color:var(--ink);margin:0}
+.eje small{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.eje small b{font-weight:500}
+.fin{margin-top:80px;margin-bottom:0;font-size:22px}
+.fin a{color:inherit}
+@media(max-width:800px){
+  .inicio main{padding:130px 0 70px}
+  .capitulos{gap:4px;padding:9px 6px}
+  .capitulos a{padding:7px 8px;gap:5px;font-size:13px;white-space:nowrap}
+  .capitulos a::before{width:9px;height:9px}
+  .capitulos a span{display:none}
+  .glifos{padding-top:44px;padding-bottom:60px}
+  .sinopsis,.fin{padding:0 18px}
+  .inicio h2{font-size:30px}
+  .sinopsis>p{font-size:17px}
+  .reglas{grid-template-columns:1fr 1fr;gap:18px}
+  #ficha{padding:14px;width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}
+  .mesa{grid-template-columns:1fr;gap:14px}
+  .mesa>canvas{position:sticky!important;top:-14px;z-index:5}
+  .ficha-barra h2{min-width:0;flex:1;font-size:22px}
+  #cerrar{margin-left:0}
+}
+
+/* ---------- estilo editorial (referencia neuv.fr): hueso y negro, rotulos de maquina, titulares condensados ---------- */
+body.inicio{--cab:62px;--hueso:#d9d9d9;--negro:#070707;--linea:rgba(7,7,7,.16);background:var(--hueso);color:var(--negro);overflow-x:clip}
+.inicio{--letra:"Plus Jakarta Sans",system-ui,sans-serif}
+.inicio main{padding:0}
+.rotulo,.esquina,.inicio .head nav a,.capitulos a,.escala h3,.peso-titulo button,.paleta span,.registros button,.glifos>header>p:not(.rotulo),.reglas dd,.fin a{font-family:var(--letra);text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+.inicio .rotulo{color:var(--mut);margin:0 0 18px}
+.inicio h2,.reglas dt,.inicio .head h1,.inicio .pregunta{font-family:var(--letra);font-weight:500;text-transform:uppercase;letter-spacing:-.02em}
+.inicio .head{height:var(--cab);padding:0 clamp(16px,3vw,40px);background:var(--hueso);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 1px 0 var(--linea);transform:translateY(-101%);transition:transform .35s}
+.inicio.dentro .head{transform:none}
+.inicio .head h1{font-size:24px;line-height:1}
+.inicio .head a{color:inherit;text-decoration:none}
+.inicio .head nav{display:flex;gap:clamp(14px,3vw,36px)}
+.portada{height:480vh}
+.escena{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;background:#d9d9d9}
+.inicio .escena canvas{position:absolute;inset:0;width:100%;height:100%}
+.esquina{position:absolute;z-index:2;color:#fff;mix-blend-mode:difference}
+.esquina.arriba{left:clamp(16px,2.5vw,32px);top:26px}
+.esquina.abajo{right:clamp(16px,2.5vw,32px);bottom:26px}
+.esquina.cual{left:clamp(16px,2.5vw,32px);bottom:26px}
+.inicio .lema{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0;text-align:center;font-size:clamp(34px,7.4vw,120px);line-height:.92;color:var(--hueso);opacity:0;pointer-events:none}
+.sinopsis{max-width:1240px;margin:0 auto;padding:clamp(90px,14vh,170px) clamp(16px,4vw,48px)}
+.inicio .entrada{font-size:clamp(24px,3.1vw,44px);line-height:1.22;max-width:22em;letter-spacing:-.01em}
+.reglas{gap:0 34px;margin-top:clamp(56px,9vh,110px)}
+.reglas div{border-top:1px solid var(--linea);padding:22px 0 46px}
+.reglas dt{font-size:clamp(22px,2.6vw,36px);line-height:.95;margin-bottom:14px}
+.reglas dd{line-height:1.8;letter-spacing:.08em}
+.capitulos{justify-content:center;gap:clamp(14px,4vw,48px);border-bottom:1px solid var(--linea);background:var(--hueso)}
+.capitulos a,.capitulos a[aria-current="true"]{background:none;box-shadow:none;border-radius:0;padding:7px 0 5px;color:var(--negro);border-bottom:2px solid transparent}
+.capitulos a[aria-current="true"]{border-bottom-color:var(--negro)}
+.capitulos a span{display:none}
+.capitulos a::before{width:8px;height:8px}
+.glifos{border-top:1px solid var(--linea);padding-top:90px}
+.glifos>header h2{font-size:clamp(54px,13vw,200px);line-height:.86;margin:0 0 26px}
+.glifos>header h2::after{display:none}
+.glifos>header>p:not(.rotulo){max-width:60ch;line-height:1.9}
+.escala h3{margin-top:40px}
+.paleta span{letter-spacing:.06em}
+.paleta i{width:22px;height:22px}
+.registros button{border-radius:0;background:none;box-shadow:inset 0 0 0 1px var(--linea);padding:10px 20px}
+.registros button[aria-pressed="true"]{background:var(--negro);color:var(--hueso)}
+.fin{max-width:none;margin:0;padding:clamp(90px,16vh,190px) clamp(16px,4vw,48px) 90px;background:var(--negro);color:var(--hueso)}
+.inicio .fin .rotulo{color:#a5a29b}
+.inicio .pregunta{font-size:clamp(40px,8vw,130px);line-height:.9;max-width:9em;margin:0 0 44px}
+.fin a{color:inherit;display:inline-block;text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:8px;font-size:13px}
+@media(max-width:800px){
+  .inicio main{padding:0}
+  .portada{height:420vh}
+  .inicio .head nav a:first-child{display:none}
+  .sinopsis{padding:80px 18px}
+  .capitulos{gap:16px}
+  .glifos{padding-top:54px}
+}
+
+/* paletas de las formas (las pone inicio.js) */
+.glifos>header h2,.inicio .pregunta{color:var(--fuerte);width:fit-content;padding-top:.1em}
+.capitulos a::before{width:11px;height:11px;background:var(--fuerte)}
+.capitulos a[aria-current="true"]{border-bottom-color:var(--fuerte)}
+.glifos .registros button[aria-pressed="true"]{background:var(--fuerte);color:#fff;box-shadow:none}
+.glifos .peso-titulo input{accent-color:var(--fuerte)}
+
+/* apartado de colores */
+.colores{max-width:1240px;margin:0 auto;padding:40px clamp(16px,4vw,48px) 110px;scroll-margin-top:var(--cab)}
+.inicio .colores>h2{font-size:clamp(54px,13vw,200px);line-height:.95;margin:0 0 34px;color:var(--fuerte);width:fit-content;padding-top:.1em}
+.muestras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.muestra{background:var(--hueso);padding:26px 24px 30px}
+.muestra h3{margin:0;font-weight:500;font-size:28px;text-transform:uppercase}
+.muestra p{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);margin:4px 0 0}
+.muestra .paleta{gap:16px 12px;margin-top:22px}
+.muestra .paleta span{flex-direction:column;width:70px;text-transform:uppercase}
+.muestra .paleta i{width:56px;height:56px}
+.escala .peso-titulo{margin-top:0}
+@media(max-width:800px){.muestras{grid-template-columns:1fr}.inicio .head nav{gap:12px}.inicio .head h1{font-size:19px}}
+
+/* fondos grises y colores planos; solo los glifos llevan degradado */
+.inicio .colores>h2,.inicio .pregunta{color:inherit}
+.muestra{background:none;padding:26px 0 30px;border-top:4px solid var(--fuerte)}
+.muestra h3{color:var(--fuerte)}
+
+/* ---------- cristal en botones y barras, titulos en negro ---------- */
+.glifos>header h2,.muestra h3{color:var(--negro)}
+.inicio{--cristal:linear-gradient(135deg,rgba(255,255,255,.72),rgba(255,255,255,.18) 55%,rgba(255,255,255,.46));
+  --brillo:inset 1.5px 1.5px 1.5px rgba(255,255,255,.95),inset -1px -1.5px 2px rgba(255,255,255,.6),inset 0 0 0 .5px rgba(255,255,255,.7),0 4px 10px rgba(0,0,0,.14)}
+.capitulos a,.capitulos a[aria-current="true"],.registros button,.peso-titulo button,.inicio .head nav a,.fin a,.ficha-barra button,.eje-cab button,.fila button,.mandos select{
+  background:var(--cristal);box-shadow:var(--brillo);border:0;border-radius:22px;backdrop-filter:blur(6px) saturate(1.35);-webkit-backdrop-filter:blur(6px) saturate(1.35);transition:transform .12s,background .25s}
+.capitulos a,.capitulos a[aria-current="true"]{padding:8px 16px;border-bottom:0}
+.inicio .head nav a{padding:8px 14px}
+.peso-titulo button{padding:7px 12px}
+.peso-titulo{width:min(340px,100%);row-gap:6px}
+.fin a{padding:13px 24px;border-bottom:0}
+.fin a{--cristal:linear-gradient(135deg,rgba(255,255,255,.3),rgba(255,255,255,.06) 55%,rgba(255,255,255,.18));--brillo:inset 1px 1px 1px rgba(255,255,255,.7),inset -1px -1px 2px rgba(255,255,255,.25),inset 0 0 0 .5px rgba(255,255,255,.35)}
+.capitulos a:hover,.registros button:hover,.peso-titulo button:hover,.inicio .head nav a:hover,.fin a:hover,.ficha-barra button:hover,.fila button:hover{transform:translateY(-1px)}
+.capitulos a[aria-current="true"],.glifos .registros button[aria-pressed="true"],.glifos .peso-titulo button.on,.fila button[aria-pressed="true"],.eje-cab button[aria-pressed="true"]{
+  background:linear-gradient(135deg,color-mix(in srgb,var(--fuerte,#070707) 88%,transparent),color-mix(in srgb,var(--fuerte,#070707) 58%,transparent) 60%,color-mix(in srgb,var(--fuerte,#070707) 74%,transparent));
+  color:#fff;box-shadow:inset 1.5px 1.5px 1.5px rgba(255,255,255,.75),inset -1px -1.5px 2px rgba(255,255,255,.35),0 4px 10px rgba(0,0,0,.2)}
+
+/* barras: carril y tirador de cristal */
+.inicio input[type="range"]{-webkit-appearance:none;appearance:none;background:none;height:30px;cursor:pointer}
+.inicio input[type="range"]::-webkit-slider-runnable-track{height:12px;border-radius:12px;background:linear-gradient(180deg,rgba(0,0,0,.07),rgba(255,255,255,.55));box-shadow:inset 0 1px 3px rgba(0,0,0,.2),inset 0 -1px 1px rgba(255,255,255,.9),0 0 0 .5px rgba(255,255,255,.8)}
+.inicio input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:26px;margin-top:-7px;border:0;border-radius:13px;
+  background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,.2) 55%,rgba(255,255,255,.6));box-shadow:var(--brillo);backdrop-filter:blur(3px) saturate(1.6);-webkit-backdrop-filter:blur(3px) saturate(1.6)}
+.inicio input[type="range"]::-moz-range-track{height:12px;border-radius:12px;background:rgba(255,255,255,.45);box-shadow:inset 0 1px 3px rgba(0,0,0,.2)}
+.inicio input[type="range"]::-moz-range-thumb{width:38px;height:26px;border:0;border-radius:13px;background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(255,255,255,.35));box-shadow:var(--brillo)}
+
+/* ---------- explicacion de cada caracter, con su partitura ---------- */
+.teoria{margin:0 0 40px;max-width:980px}
+.teoria p{max-width:62ch;font-size:16px;line-height:1.65}
+.teoria canvas{margin-top:14px;width:100%}
+.teoria figure{margin:0}
+.teoria figcaption{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+
+/* ---------- tramo horizontal: una melodia de ejemplo ---------- */
+.tira{position:relative;border-top:1px solid var(--linea)}
+.tira-vista{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:var(--cab) 0 20px}
+.tira-vista>p{padding:0 clamp(16px,4vw,48px);margin:0}
+.inicio .tira-vista canvas{width:100%;height:min(62vh,560px);height:min(62dvh,560px)}
+.tira-pie{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+@media(max-width:800px){.capitulos a{padding:7px 9px}.inicio .head nav a{padding:6px 9px}.teoria p{font-size:15px}}
+@media(max-width:800px){.capitulos{gap:5px}.inicio .capitulos a{padding:7px 8px;gap:5px;font-size:10px;letter-spacing:.04em}}
+@media(max-width:420px){.inicio .head{gap:8px}.inicio .head h1{font-size:16px}.inicio .head nav{gap:6px}.inicio .head nav a{padding:6px 8px;font-size:10px}}

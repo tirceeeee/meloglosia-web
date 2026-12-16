@@ -5,16 +5,117 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Meloglosía</title>
 <link rel="stylesheet" href="estilos.css">
+<link rel="stylesheet" href="inicio.css">
 </head>
-<body>
+<body class="inicio">
 <header class="head">
-  <h1>Meloglosía</h1>
-  <a href="lienzo.html">Lienzo de reproducción</a>
+  <h1><a href="#portada">Meloglosía</a></h1>
+  <nav aria-label="Principal"><a href="#reglas">Cómo funciona</a><a href="#colores">Colores</a><a href="#alegres">Glifos</a><a href="lienzo.html">Lienzo</a></nav>
 </header>
-<main class="about">
-  <p>Meloglosía es una tipografía variable musical. Escucha una melodía, por micrófono o desde un archivo de audio, y escribe cada nota con una forma propia, en tiempo real.</p>
-  <p>La nota y su registro (grave, medio o agudo) deciden la forma. El volumen decide el peso y el tamaño; el ritmo, la anchura; la duración, lo larga que se hace; y las teclas negras la deforman hacia el sostenido o el bemol.</p>
-  <p>Los colores salen del carácter de la melodía: si suena en escala mayor la paleta es alegre, en escala menor es triste, si es atonal, sin encajar en ninguna, es neutra, y cuando suenan combinaciones ásperas (tritonos o semitonos seguidos) es de tensión.</p>
+<main>
+  <section class="portada" id="portada" aria-label="Meloglosía">
+    <div class="escena">
+      <canvas id="tinta" aria-hidden="true"></canvas>
+      <span class="esquina arriba">Meloglosía</span>
+      <span class="esquina cual" aria-hidden="true"></span>
+      <span class="esquina abajo">Baja ↓</span>
+      <h2 class="lema">Una tipografía<br>que se escucha.</h2>
+    </div>
+  </section>
+
+  <section class="sinopsis" id="reglas">
+    <p class="rotulo">Tipografía variable musical</p>
+    <p class="entrada">Meloglosía escucha una melodía, por micrófono o desde un archivo de audio, y escribe cada nota con un glifo propio, en tiempo real. La canción deja de ser algo que solo se oye y se convierte en un texto que se puede mirar y guardar.</p>
+    <dl class="reglas">
+      <div><dt>Nota y registro</dt><dd>Deciden la forma: siete notas en grave, medio y agudo.</dd></div>
+      <div><dt>Altura</dt><dd>Como en un pentagrama: lo grave abajo y lo agudo arriba.</dd></div>
+      <div><dt>Volumen</dt><dd>Cambia el peso y el tamaño.</dd></div>
+      <div><dt>Ritmo y duración</dt><dd>Estrechan, ensanchan o alargan el glifo.</dd></div>
+      <div><dt>Teclas negras</dt><dd>Lo deforman hacia el sostenido o el bemol.</dd></div>
+      <div><dt>Carácter</dt><dd>Decide el color: mayor, alegre; menor, triste; atonal, neutro. Las combinaciones ásperas suenan a tensión.</dd></div>
+    </dl>
+  </section>
+
+  <section class="tira" id="ejemplo" aria-label="Ejemplo de una melodía escrita con los glifos">
+    <div class="tira-vista">
+      <p class="rotulo">Así se escribe una melodía</p>
+      <canvas id="tira" role="img" aria-label="Glifos que aparecen de izquierda a derecha, más arriba cuanto más aguda es la nota"></canvas>
+      <p class="tira-pie">Ejemplo sin sonido, con notas al azar · baja para recorrerlo →</p>
+    </div>
+  </section>
+
+  <section class="colores" id="colores">
+    <p class="rotulo">Las paletas de las formas</p>
+    <h2>Colores</h2>
+    <div class="muestras">
+      <div class="muestra" data-kind="alegre"><h3>Alegres</h3><p>Escala mayor</p><div class="paleta"></div></div>
+      <div class="muestra" data-kind="triste"><h3>Tristes</h3><p>Escala menor</p><div class="paleta"></div></div>
+      <div class="muestra" data-kind="neutra"><h3>Neutros</h3><p>Atonal</p><div class="paleta"></div></div>
+      <div class="muestra" data-kind="tensa"><h3>Tensión</h3><p>Notas ásperas</p><div class="paleta"></div></div>
+    </div>
+  </section>
+
+  <nav class="capitulos" aria-label="Carácter de los glifos">
+    <a href="#alegres" data-kind="alegre">Alegres <span>mayor</span></a>
+    <a href="#tristes" data-kind="triste">Tristes <span>menor</span></a>
+    <a href="#neutros" data-kind="neutra">Neutros <span>atonal</span></a>
+    <a href="#tension" data-kind="tensa">Tensión <span>áspera</span></a>
+  </nav>
+
+  <section class="glifos" id="alegres" data-kind="alegre">
+    <header><p class="rotulo">01 / 04 — Escala mayor</p><h2>Alegres</h2><p>Suenan en escala mayor. Naranjas, amarillos y rosas.</p><div class="registros" role="group" aria-label="Registro"></div></header>
+    <div class="escala"></div>
+  </section>
+  <section class="glifos" id="tristes" data-kind="triste">
+    <header><p class="rotulo">02 / 04 — Escala menor</p><h2>Tristes</h2><p>Suenan en escala menor. Azules, lilas y verdes agua.</p><div class="registros" role="group" aria-label="Registro"></div></header>
+    <div class="escala"></div>
+  </section>
+  <section class="glifos" id="neutros" data-kind="neutra">
+    <header><p class="rotulo">03 / 04 — Atonal</p><h2>Neutros</h2><p>Música atonal, que no encaja en ninguna escala.</p><div class="registros" role="group" aria-label="Registro"></div></header>
+    <div class="escala"></div>
+  </section>
+
+  <section class="glifos" id="tension" data-kind="tensa">
+    <header><p class="rotulo">04 / 04 — Combinaciones ásperas</p><h2>Tensión</h2><p>Combinaciones de notas ásperas, que suenan a inquietud.</p><div class="registros" role="group" aria-label="Registro"></div></header>
+    <div class="escala"></div>
+  </section>
+
+  <footer class="fin">
+    <p class="rotulo">Micrófono o archivo de audio</p>
+    <p class="pregunta">¿Qué canción quieres ver?</p>
+    <a href="lienzo.html">Abrir el lienzo →</a>
+  </footer>
 </main>
+<dialog id="ficha" aria-labelledby="ficha-titulo">
+  <div class="ficha-barra">
+    <button type="button" id="anterior" aria-label="Glifo anterior">←</button>
+    <h2 id="ficha-titulo"></h2>
+    <button type="button" id="siguiente" aria-label="Glifo siguiente">→</button>
+    <button type="button" id="cerrar" aria-label="Cerrar">✕</button>
+  </div>
+  <div class="mesa">
+    <canvas id="grande" width="1200" height="900" aria-label="Glifo que se transforma con las barras"></canvas>
+    <div class="mandos">
+      <div class="fila"><label>Nota<select id="nota"></select></label><label>Registro<select id="registro"><option value="grave">grave</option><option value="medio">medio</option><option value="agudo">agudo</option></select></label><label>Carácter<select id="caracter"><option value="alegre">alegre</option><option value="triste">triste</option><option value="neutra">neutro</option><option value="tensa">tensión</option></select></label></div>
+      <div class="eje"><div class="eje-cab"><label for="peso">Peso <i>volumen</i></label><output id="peso-v">400</output><button type="button" data-eje="peso" aria-pressed="false" aria-label="Animar peso">▶</button></div>
+        <input type="range" id="peso" min="100" max="900" value="400"><small><b>fino</b><b>grueso</b></small></div>
+      <div class="eje"><div class="eje-cab"><label for="expansion">Expansión <i>volumen</i></label><output id="expansion-v">500</output><button type="button" data-eje="expansion" aria-pressed="false" aria-label="Animar expansión">▶</button></div>
+        <input type="range" id="expansion" min="0" max="1000" value="500"><small><b>contraído</b><b>expandido</b></small></div>
+      <div class="eje"><div class="eje-cab"><label for="anchura">Anchura <i>ritmo</i></label><output id="anchura-v">100</output><button type="button" data-eje="anchura" aria-pressed="false" aria-label="Animar anchura">▶</button></div>
+        <input type="range" id="anchura" min="75" max="125" value="100"><small><b>estrecho</b><b>ancho</b></small></div>
+      <div class="eje"><div class="eje-cab"><label for="alteracion">Alteración <i>teclas negras</i></label><output id="alteracion-v">500</output><button type="button" data-eje="alteracion" aria-pressed="false" aria-label="Animar alteración">▶</button></div>
+        <input type="range" id="alteracion" min="0" max="1000" value="500"><small><b>bemol</b><b>sostenido</b></small></div>
+      <div class="eje"><div class="eje-cab"><label for="duracion">Duración <i>nota mantenida</i></label><output id="duracion-v">0</output><button type="button" data-eje="duracion" aria-pressed="false" aria-label="Animar duración">▶</button></div>
+        <input type="range" id="duracion" min="0" max="1000" value="0"><small><b>corta</b><b>larga</b></small></div>
+      <div class="fila"><button id="mover" type="button">Animar todo</button><button id="reset" type="button">Forma original</button></div>
+    </div>
+  </div>
+</dialog>
+<script src="figma-formas.js"></script>
+<script src="fontlab-glifos.js"></script>
+<script src="inicio.js"></script>
+<script src="escenas.js"></script>
+<script src="portada.js"></script>
+<script src="profundidad.js"></script>
 </body>
 </html>
