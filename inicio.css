@@ -228,3 +228,9 @@ body.inicio{--cab:62px;--hueso:#d9d9d9;--negro:#070707;--linea:rgba(7,7,7,.16);b
 .muestra .paleta b{position:relative;z-index:1;font-weight:600;writing-mode:vertical-rl;transform:rotate(180deg);background:rgba(255,255,255,.7);border-radius:10px;padding:7px 3px}
 .capitulos a::before{width:18px;height:5px;border-radius:3px}
 @media(max-width:800px){.muestra .paleta{height:170px;border-radius:20px}.muestra .paleta b{font-size:9px;padding:5px 2px}.capitulos a::before{width:11px;height:4px}.tira-texto{font-size:14px}}
+
+/* la ficha de una nota: cristal tambien, sin el fondo claro detras del glifo */
+#ficha{background:linear-gradient(135deg,rgba(255,255,255,.5),rgba(217,217,217,.42) 55%,rgba(255,255,255,.32));backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);
+  box-shadow:inset 1.5px 1.5px 1.5px rgba(255,255,255,.95),inset -1px -1.5px 2px rgba(255,255,255,.55),inset 0 0 0 .5px rgba(255,255,255,.7),0 20px 60px rgba(0,0,0,.22)}
+#ficha::backdrop{background:rgba(217,217,217,.3)}
+.mesa>canvas{background:linear-gradient(135deg,rgba(255,255,255,.42),rgba(255,255,255,.06) 55%,rgba(255,255,255,.24));box-shadow:var(--brillo);backdrop-filter:blur(14px) saturate(1.35);-webkit-backdrop-filter:blur(14px) saturate(1.35)}
