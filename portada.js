@@ -3,9 +3,8 @@
    tinta hasta llenar la pantalla y aparece el lema. */
 (() => {
   const box = document.querySelector(".portada"), escena = box.querySelector(".escena"), cv = document.getElementById("tinta"), g = cv.getContext("2d");
-  const lema = box.querySelector(".lema"), baja = box.querySelector(".esquina.abajo"), cual = box.querySelector(".esquina.cual");
+  const lema = box.querySelector(".lema"), baja = box.querySelector(".bajar"), barra = baja.querySelector("b"), cual = box.querySelector(".esquina.cual");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const NEGRO = "#070707";
   const over = document.createElement("canvas"), o = over.getContext("2d");
   const PARTS = [                                               /* glifo, caracter y recorrido por los ejes */
     {note: "DO", reg: "grave", kind: "alegre", text: "Alegre · escala mayor", from: {}, to: {wght: 900, EXPN: 850}},
@@ -16,7 +15,6 @@
   const clamp = t => Math.max(0, Math.min(1, t));
   const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
   const mix = (a, b, t) => a + (b - a) * t;
-  const tint = (a, b, t) => "#" + [1, 3, 5].map(i => Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), t)).toString(16).padStart(2, "0")).join("");
   const area = l => l.reduce((s, [x, y], i) => { const [u, v] = l[(i + 1) % l.length]; return s + x * v - u * y; }, 0) / 2;
 
   function look(part, t, time, breathe) {                      /* forma y color de un tramo en el punto t */
@@ -67,6 +65,19 @@
       if (p < HOLD[i + 1][0]) return fuse(look(PARTS[i], 1), look(PARTS[i + 1], 0), smooth((p - b) / (HOLD[i + 1][0] - b)));
     }
   }
+  /* el fondo de la frase: los dos colores del ultimo glifo, como los lleva el (color base y mancha), con su grano */
+  const ULTIMO = PARTS[PARTS.length - 1];
+  const MANCHAS = [[.1, .9, .7], [.92, .1, .6]];               /* donde cae la mancha: lejos del texto */
+  function fondo(g) {                                          /* lo pinta entero en el lienzo auxiliar */
+    const W = cv.width, H = cv.height, far = Math.max(W, H), [base, spot] = colors(ULTIMO.kind, ULTIMO.note, ULTIMO.reg);
+    g.fillStyle = base; g.fillRect(0, 0, W, H);
+    for (const [x, y, r] of MANCHAS) {
+      const glow = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, r * far);
+      glow.addColorStop(0, spot); glow.addColorStop(.45, spot + "cc"); glow.addColorStop(1, spot + "00");
+      g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    }
+    g.fillStyle = g.createPattern(grain, "repeat"); g.fillRect(0, 0, W, H);
+  }
   let drawn = "";
   function frame(time) {
     requestAnimationFrame(frame);
@@ -86,7 +97,7 @@
     g.clearRect(0, 0, cv.width, cv.height);
     const paintOn = (ctx, c) => {
       ctx.setTransform(dpr * k, 0, 0, dpr * k, cv.width / 2, cv.height / 2);
-      paint(ctx, f.loops, c.matrix, tint(c.base, NEGRO, ink), tint(c.spot, NEGRO, ink), "nonzero");
+      paint(ctx, f.loops, c.matrix, c.base, c.spot, "nonzero");
     };
     paintOn(g, f);
     if (f.next) {                                              /* el color siguiente se extiende dentro del glifo, con el borde difuminado */
@@ -104,11 +115,18 @@
     g.globalCompositeOperation = "source-atop"; g.globalAlpha = 1 - ink;
     g.fillStyle = g.createPattern(grain, "repeat"); g.fillRect(0, 0, cv.width, cv.height);
     g.globalCompositeOperation = "source-over";
-    g.globalAlpha = smooth((p - .78) / .07); g.fillStyle = NEGRO; g.fillRect(0, 0, cv.width, cv.height); g.globalAlpha = 1;
+    if (p > .66) {                                             /* el fondo entra por detras mientras el glifo crece, */
+      over.width = cv.width; over.height = cv.height; fondo(o);   /* sin dejar huecos grises, y luego lo cubre */
+      g.globalCompositeOperation = "destination-over"; g.globalAlpha = smooth((p - .67) / .07); g.drawImage(over, 0, 0);
+      g.globalCompositeOperation = "source-over"; g.globalAlpha = smooth((p - .73) / .11); g.drawImage(over, 0, 0);
+      g.globalAlpha = 1;
+    }
     const show = smooth((p - .85) / .1);
     lema.style.opacity = show; lema.style.transform = `translateY(${(1 - show) * 40}px)`;
     cual.textContent = f.text; cual.style.opacity = 1 - ink;
-    baja.style.opacity = p > .92 ? 0 : 1;
+    baja.style.opacity = p > .92 ? 0 : 1; baja.style.pointerEvents = p > .92 ? "none" : "";
+    barra.style.width = 8 + 92 * clamp(p / .92) + "%";
   }
+  baja.onclick = () => scrollBy({top: innerHeight * .9, behavior: "smooth"});   /* tambien se puede pulsar */
   requestAnimationFrame(frame);
 })();

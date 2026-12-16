@@ -73,7 +73,7 @@
      El mismo calculo que el lienzo (app.js): forma segun duracion, ritmo y volumen, sitio de cada nota, uniones
      y lava. Aqui las notas salen de una partitura fija y el tiempo lo pone el desplazamiento. */
   const tira = document.querySelector(".tira"), cinta = document.getElementById("tira"), fondo = document.getElementById("tira-fondo");
-  const WORLD_H = 2300, GAP = 70, SPEED = 650, POLY = 0.47, STEP = 65, LOW = 1750;
+  const WORLD_H = 2300, GAP = 70, SPEED = 650, POLY = 0.68, STEP = 65, LOW = 1750;
   const LINK = {close: 0.05, far: 1.5, waist: 0.38, thin: 0.03, cut: 3, inset: 40};
   const SEMI = [["DO", 0], ["DO", 1], ["RE", 0], ["RE", 1], ["MI", 0], ["FA", 0], ["FA", 1], ["SOL", 0], ["SOL", 1], ["LA", 0], ["LA", 1], ["SI", 0]];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
