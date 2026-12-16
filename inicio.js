@@ -89,7 +89,7 @@ function wear(el, used) {
 for (const section of document.querySelectorAll(".glifos")) {
   const kind = section.dataset.kind, rows = section.querySelector(".escala"), cells = [];
   const used = [...new Set(REG.flatMap(r => NOTAS.flatMap(n => colors(kind, n, r))))];
-  document.querySelector(`.muestra[data-kind="${kind}"] .paleta`).innerHTML = used.map(c => `<span><i style="background:${c}"></i>${c}</span>`).join("");
+  document.querySelector(`.muestra[data-kind="${kind}"] .paleta`).innerHTML = used.map(c => `<span><i style="background:${c}"></i><b>${c}</b></span>`).join("");
   wear(section, used);
   wear(document.querySelector(`.muestra[data-kind="${kind}"]`), used);
   if (kind) wear(document.querySelector(`.capitulos a[data-kind="${kind}"]`), used);

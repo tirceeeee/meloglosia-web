@@ -8,6 +8,17 @@
 <link rel="stylesheet" href="inicio.css">
 </head>
 <body class="inicio">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- el mismo efecto de lampara de lava que el lienzo: funde las formas cercanas y les pone grano -->
+  <filter id="lava" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="3.2" result="blur"/>
+    <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" result="goo"/>
+    <feImage id="grainTile" x="0" y="0" width="160" height="160" preserveAspectRatio="none" result="tile"/>
+    <feTile in="tile" result="grain"/>
+    <feComposite in="grain" in2="goo" operator="in" result="grainIn"/>
+    <feMerge><feMergeNode in="goo"/><feMergeNode in="grainIn"/></feMerge>
+  </filter>
+</svg>
 <header class="head">
   <h1><a href="#portada">Meloglosía</a></h1>
   <nav aria-label="Principal"><a href="#reglas">Cómo funciona</a><a href="#colores">Colores</a><a href="#alegres">Glifos</a><a href="lienzo.html">Lienzo</a></nav>
@@ -38,9 +49,13 @@
 
   <section class="tira" id="ejemplo" aria-label="Ejemplo de una melodía escrita con los glifos">
     <div class="tira-vista">
-      <p class="rotulo">Así se escribe una melodía</p>
-      <canvas id="tira" role="img" aria-label="Glifos que aparecen de izquierda a derecha, más arriba cuanto más aguda es la nota"></canvas>
-      <p class="tira-pie">Ejemplo sin sonido, con notas al azar · baja para recorrerlo →</p>
+      <p class="rotulo">Cómo se unen las notas</p>
+      <p class="tira-texto">Las notas que suenan seguidas se funden en una sola mancha. Con una pausa el hilo se adelgaza, y tras un silencio largo empieza otra frase.</p>
+      <div class="tira-lienzo">
+        <canvas id="tira-fondo" aria-hidden="true"></canvas>
+        <canvas id="tira" role="img" aria-label="Cuatro frases en las que los glifos de notas seguidas se unen entre sí"></canvas>
+      </div>
+      <p class="tira-pie">Sigue bajando para escribir la melodía →</p>
     </div>
   </section>
 
