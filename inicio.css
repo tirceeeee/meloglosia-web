@@ -267,3 +267,6 @@ body.inicio{--cab:62px;--hueso:#d9d9d9;--negro:#070707;--linea:rgba(7,7,7,.16);b
 .bajar-flechas i+i{display:none}
 .bajar-barra{height:2px;margin:0;background:rgba(0,0,0,.08);box-shadow:none}
 @media(max-width:800px){.esquina.cual{bottom:74px}}
+
+/* creditos: mismo fondo de color que la frase del principio (lo pone portada.js) */
+.inicio .fin,.inicio .fin .rotulo{color:#fff}

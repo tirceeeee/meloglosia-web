@@ -78,6 +78,11 @@
     }
     g.fillStyle = g.createPattern(grain, "repeat"); g.fillRect(0, 0, W, H);
   }
+  {                                                            /* los creditos del final llevan ese mismo fondo */
+    const [base, spot] = colors(ULTIMO.kind, ULTIMO.note, ULTIMO.reg);
+    document.querySelector(".fin").style.background = [`url(${grain.toDataURL()})`,
+      ...MANCHAS.map(([x, y, r]) => `radial-gradient(circle ${r * 100}vmax at ${x * 100}% ${y * 100}%, ${spot} 0, ${spot}cc 45%, ${spot}00 100%)`).reverse()].join() + " " + base;
+  }
   let drawn = "";
   function frame(time) {
     requestAnimationFrame(frame);
