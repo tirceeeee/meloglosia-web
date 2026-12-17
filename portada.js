@@ -83,6 +83,35 @@
     document.querySelector(".fin").style.background = [`url(${grain.toDataURL()})`,
       ...MANCHAS.map(([x, y, r]) => `radial-gradient(circle ${r * 100}vmax at ${x * 100}% ${y * 100}%, ${spot} 0, ${spot}cc 45%, ${spot}00 100%)`).reverse()].join() + " " + base;
   }
+  /* junto a la informacion: las mismas formas, pequenas, cambiando solas y despacio (no dependen del scroll) */
+  const vivo = document.querySelector(".vivo"), v = vivo.getContext("2d"), capa = document.createElement("canvas"), c2 = capa.getContext("2d");
+  const QUIETA = 6000, FUNDE = 4500, VUELTA = QUIETA + FUNDE;
+  function viva(time) {
+    requestAnimationFrame(viva);
+    const r = vivo.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    if (r.bottom < 0 || r.top > innerHeight || !r.width) return;
+    const W = Math.round(vivo.clientWidth * dpr), H = Math.round(vivo.clientHeight * dpr);
+    if (vivo.width !== W || vivo.height !== H) { vivo.width = W; vivo.height = H; }
+    const now = still ? 0 : time % (VUELTA * PARTS.length), i = Math.floor(now / VUELTA), t = now - i * VUELTA;
+    const f = t < QUIETA ? look(PARTS[i], smooth(t / QUIETA), 0) : fuse(look(PARTS[i], 1), look(PARTS[(i + 1) % PARTS.length], 0), smooth((t - QUIETA) / FUNDE));
+    const [x0, y0, x1, y1] = bounds(f.loops), k = Math.min(W * .86 / (x1 - x0), H * .86 / (y1 - y0));
+    const draw = (ctx, c) => { ctx.setTransform(k, 0, 0, k, W / 2, H / 2); paint(ctx, f.loops, c.matrix, c.base, c.spot, "nonzero"); };
+    v.setTransform(1, 0, 0, 1, 0, 0); v.clearRect(0, 0, W, H);
+    draw(v, f);
+    if (f.next) {                                              /* el color siguiente entra poco a poco */
+      capa.width = W; capa.height = H; draw(c2, f.next);
+      v.setTransform(1, 0, 0, 1, 0, 0); v.globalCompositeOperation = "source-atop"; v.globalAlpha = f.wipe; v.drawImage(capa, 0, 0); v.globalAlpha = 1;
+    }
+    v.setTransform(1, 0, 0, 1, 0, 0); v.globalCompositeOperation = "source-atop";
+    v.fillStyle = v.createPattern(grain, "repeat"); v.fillRect(0, 0, W, H);
+    v.globalCompositeOperation = "source-over";
+  }
+  requestAnimationFrame(viva);
+  document.querySelectorAll(".reglas>div").forEach((card, i) => {   /* cada tarjeta se enciende con los colores de un glifo */
+    const [kind, note] = [["alegre", "DO"], ["triste", "MI"], ["tensa", "LA"], ["alegre", "SOL"], ["triste", "DO"]][i % 5];
+    const [base, spot] = colors(kind, note, "grave");
+    card.style.setProperty("--c1", base); card.style.setProperty("--c2", spot);
+  });
   let drawn = "";
   function frame(time) {
     requestAnimationFrame(frame);

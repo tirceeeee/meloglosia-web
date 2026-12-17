@@ -13,7 +13,7 @@
   }
 
   /* ---------- pentagramas: las doce notas de cada registro ---------- */
-  const DOCE = [["DO", 0], ["DO", 1], ["RE", 0], ["RE", 1], ["MI", 0], ["FA", 0], ["FA", 1], ["SOL", 0], ["SOL", 1], ["LA", 0], ["LA", 1], ["SI", 0]];
+  const DOCE = [["DO", 0], ["DO", 1], ["RE", -1], ["RE", 0], ["RE", 1], ["MI", -1], ["MI", 0], ["FA", 0], ["FA", 1], ["SOL", -1], ["SOL", 0], ["SOL", 1], ["LA", -1], ["LA", 0], ["LA", 1], ["SI", -1], ["SI", 0]];
   const ALTURAS = [{reg: "agudo", oct: 5, clave: "sol"}, {reg: "medio", oct: 4, clave: "sol"}, {reg: "grave", oct: 3, clave: "fa"}];
   const TEORIA = {
     alegre: {texto: "La escala mayor avanza así: tono, tono, semitono, tono, tono, tono, semitono. Do mayor son las teclas blancas de do a do. Su tercera (do a mi) mide dos tonos, y eso hace que suene abierta y luminosa.",
@@ -41,26 +41,38 @@
       const x = left + step * (i + 0.5), p = oct * 7 + PASO[note] - base;
       for (let q = -2; q >= p; q -= 2) line(x - size * 0.62, y(q), x + size * 0.62, y(q));
       for (let q = 10; q <= p; q += 2) line(x - size * 0.62, y(q), x + size * 0.62, y(q));
-      const loops = variable(note + "_" + reg, alt ? {ALTR: 1000} : {}), [x0, y0, x1, y1] = bounds(loops), k = size / Math.max(x1 - x0, y1 - y0);
+      const loops = variable(note + "_" + reg, alt ? {ALTR: alt > 0 ? 1000 : 0} : {}), [x0, y0, x1, y1] = bounds(loops), k = size / Math.max(x1 - x0, y1 - y0);
       g.save();
-      g.globalAlpha = alt && fuera ? 0.28 : 1;
+      g.globalAlpha = alt && fuera ? 0.5 : 1;
       g.translate(x, y(p)); g.scale(k, k);
       paintGlyph(g, loops, FIGMA_FORMS[note + "_" + reg + "_original"][4], ...colors(kind, note, reg));
       g.restore();
       g.textAlign = "center";
-      if (alt && step > size * 1.6) { g.font = musica(gap * 1.1); g.textBaseline = "middle"; g.fillText("♯", x - size * 0.6, y(p)); g.textBaseline = "alphabetic"; }
+      if (alt && step > size * 1.6) { g.font = musica(gap * 1.1); g.textBaseline = "middle"; g.fillText(alt > 0 ? "♯" : "♭", x - size * 0.6, y(p)); g.textBaseline = "alphabetic"; }
       g.font = `500 ${Math.max(8, gap * 0.62)}px "Plus Jakarta Sans",sans-serif`;
-      g.fillText(NOMBRE[note] + (alt ? "♯" : ""), x, y(-5) + gap * 0.2);
+      g.fillText(NOMBRE[note] + (alt > 0 ? "♯" : alt < 0 ? "♭" : ""), x, y(-5) + gap * 0.2);
       g.textAlign = "start";
     });
+  }
+  function suena(e) {                                           /* la nota del pentagrama que se esta senalando */
+    const cv = e.currentTarget, w = cv.clientWidth, gap = Math.max(9, Math.min(18, w / 46)), left = gap * 3.6;
+    const nota = DOCE[Math.floor((e.offsetX - left) / ((w - left) / DOCE.length))];
+    const cual = nota ? nota.join() : "";
+    if (cual === cv.dataset.cual && e.type === "pointermove") return;
+    cv.dataset.cual = cual;
+    if (nota && window.sonar) sonar(nota[0], nota[1], cv.dataset.reg);
   }
   const partituras = [];
   for (const section of document.querySelectorAll(".glifos")) {
     const kind = section.dataset.kind, t = TEORIA[kind], box = document.createElement("div");
     box.className = "teoria";
-    box.innerHTML = `<p>${t.texto}</p>` + ALTURAS.map(a => `<figure><figcaption>${a.reg} · clave de ${a.clave}</figcaption><canvas role="img" aria-label="Las doce notas en registro ${a.reg}, escritas con glifos en un pentagrama en clave de ${a.clave}"></canvas></figure>`).join("") + `<p class="teoria-pie">${t.pie}</p>`;
+    box.innerHTML = `<p>${t.texto}</p>` + ALTURAS.map(a => `<figure><figcaption>${a.reg} · clave de ${a.clave}</figcaption><canvas role="img" aria-label="Todas las notas, con bemoles y sostenidos, en registro ${a.reg}, escritas con glifos en un pentagrama en clave de ${a.clave}"></canvas></figure>`).join("") + `<p class="teoria-pie">${t.pie}</p>`;
     section.querySelector("header").after(box);
-    box.querySelectorAll("canvas").forEach((cv, i) => partituras.push([cv, kind, ALTURAS[i], t.fuera]));
+    box.querySelectorAll("canvas").forEach((cv, i) => {
+      cv.dataset.reg = ALTURAS[i].reg;
+      cv.onpointermove = cv.onpointerdown = suena; cv.onpointerleave = () => { cv.dataset.cual = ""; };
+      partituras.push([cv, kind, ALTURAS[i], t.fuera]);
+    });
   }
   function escribir() {
     for (const [cv, kind, altura, fuera] of partituras) {

@@ -97,13 +97,27 @@ for (const section of document.querySelectorAll(".glifos")) {
   rows.insertAdjacentHTML("beforeend", `<h3>Original</h3><div class="fila-glifos"></div>`);
   for (const note of NOTAS) {
     const button = document.createElement("button"), cv = document.createElement("canvas");
-    button.type = "button"; button.className = "glifo"; cv.width = cv.height = 340;
+    button.type = "button"; button.className = "glifo"; cv.width = cv.height = 340; button.dataset.nota = note;
     button.append(cv); button.insertAdjacentHTML("beforeend", `<span>${cap(note)}</span>`);
     const show = () => { button.setAttribute("aria-label", `${cap(note)} ${reg} original ${kind}`); glyph(cv, kind, note, reg, "original"); };
     button.onclick = () => openFicha(kind, note, reg, "original");
     rows.lastElementChild.append(button);
     cells.push({button, show});
     pending.set(button, show); lazy.observe(button);
+  }
+  /* las cinco teclas negras, escritas como bemol y como sostenido */
+  for (const [titulo, variant, signo, alt, notas] of [["Bemoles", "bemol", "♭", -1, ["RE", "MI", "SOL", "LA", "SI"]], ["Sostenidos", "sostenido", "♯", 1, ["DO", "RE", "FA", "SOL", "LA"]]]) {
+    rows.insertAdjacentHTML("beforeend", `<h3>${titulo}</h3><div class="fila-glifos"></div>`);
+    for (const note of notas) {
+      const button = document.createElement("button"), cv = document.createElement("canvas");
+      button.type = "button"; button.className = "glifo"; cv.width = cv.height = 340; button.dataset.nota = note; button.dataset.alt = alt;
+      button.append(cv); button.insertAdjacentHTML("beforeend", `<span>${cap(note)}${signo}</span>`);
+      const show = () => { button.setAttribute("aria-label", `${cap(note)} ${titulo.toLowerCase().slice(0, -1).replace("bemole", "bemol")} ${reg} ${kind}`); glyph(cv, kind, note, reg, variant); };
+      button.onclick = () => openFicha(kind, note, reg, variant);
+      rows.lastElementChild.append(button);
+      cells.push({button, show});
+      pending.set(button, show); lazy.observe(button);
+    }
   }
   for (const axis of AXIS_ROWS) axisRow(rows, kind, () => reg, cells, axis);
   const tabs = section.querySelector(".registros");
@@ -204,7 +218,7 @@ function axisRow(rows, kind, register, cells, axis) {
   const row = {el: rows.lastElementChild, title: rows.lastElementChild.previousElementSibling, axis, two, stepOf, kind, register, visible: false, cells: [], sig: ""};
   for (const note of NOTAS) {
     const button = document.createElement("button"), cv = document.createElement("canvas");
-    button.type = "button"; button.className = "glifo"; cv.width = cv.height = 340;
+    button.type = "button"; button.className = "glifo"; cv.width = cv.height = 340; button.dataset.nota = note; button.dataset.eje = axis.tag;
     button.append(cv); button.insertAdjacentHTML("beforeend", `<span>${cap(note)}</span>`);
     button.setAttribute("aria-label", `${cap(note)} ${kind}, ${axis.name}`);
     button.onclick = () => openFicha(kind, note, register(), "original");
