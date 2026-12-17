@@ -7,24 +7,16 @@
   boton.type = "button"; boton.className = "sonido";
   const listo = () => ctx && ctx.state === "running";
   try { activo = localStorage.getItem("silencio") !== "si"; } catch (e) {}   /* se recuerda la eleccion */
-  boton.innerHTML = '<canvas width="72" height="72" aria-hidden="true"></canvas><span></span>';
-  const icono = boton.firstChild, rotulo = boton.lastChild, ig = icono.getContext("2d");
-  /* el icono es un glifo de la tipografia: el de la nota que suena, con sus colores; en silencio, gris y tachado */
-  function dibuja([nota, alt, reg] = ["DO", 0, "medio"]) {
-    const loops = variable(nota + "_" + reg, alt ? {ALTR: alt > 0 ? 1000 : 0} : {}), [x0, y0, x1, y1] = bounds(loops), k = 60 / Math.max(x1 - x0, y1 - y0);
-    ig.setTransform(1, 0, 0, 1, 0, 0); ig.clearRect(0, 0, 72, 72);
-    ig.setTransform(k, 0, 0, k, 36, 36);
-    const tono = activo ? colors("alegre", nota, reg) : ["#a5a29b", "#8a877f"];
-    paintGlyph(ig, loops, FIGMA_FORMS[nota + "_" + reg + "_original"][4], ...tono);
-    ig.setTransform(1, 0, 0, 1, 0, 0);
-    if (!activo) { ig.strokeStyle = "#070707"; ig.lineWidth = 5; ig.lineCap = "round"; ig.beginPath(); ig.moveTo(12, 60); ig.lineTo(60, 12); ig.stroke(); }
-  }
+  /* icono del mismo estilo que los del lienzo: macizo, gordito y redondeado; en silencio, con aspa */
+  boton.innerHTML = '<svg viewBox="0 0 32 32" fill="#1c1a1f" aria-hidden="true">'
+    + '<path d="M3 13.500a3 3 0 0 1 3-3h3.200l5.300-4.700c1.400-1.200 3.500-.200 3.500 1.600v17.200c0 1.800-2.100 2.800-3.500 1.600l-5.300-4.700H6a3 3 0 0 1-3-3z"/>'
+    + '<g fill="none" stroke="#1c1a1f" stroke-width="3" stroke-linecap="round"><path class="ondas" d="M21.500 12.500a5 5 0 0 1 0 7M25 8.500a10.500 10.500 0 0 1 0 15"/><path class="tachado" d="M22 12.500l7 7m0-7l-7 7"/></g></svg><span></span>';
+  const rotulo = boton.lastChild;
   const pinta = () => {
     rotulo.textContent = !activo ? "Silencio" : listo() ? "Sonido" : "Haz clic para oír";
     boton.setAttribute("aria-pressed", !activo);
     boton.setAttribute("aria-label", activo ? "Silenciar la web" : "Activar el sonido de la web");
     boton.classList.remove("suena");
-    dibuja();
   };
   function despierta() {                                       /* vale cualquier clic o tecla en la pagina */
     if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.onstatechange = pinta; }
@@ -55,7 +47,7 @@
     salida.gain.exponentialRampToValueAtTime(0.0001, t + largo);
     if (!tope) { tope = ctx.createDynamicsCompressor(); tope.connect(ctx.destination); }   /* fuerte sin distorsionar */
     salida.connect(tope);
-    dibuja([note, alt, reg]); boton.classList.add("suena");
+    boton.classList.add("suena");
     rotulo.textContent = note[0] + note.slice(1).toLowerCase() + (alt > 0 ? "♯" : alt < 0 ? "♭" : "") + " " + reg;
     clearTimeout(vuelta); vuelta = setTimeout(pinta, 1200);
     for (const [veces, parte, tipo] of [[1, 1, "triangle"], [2, 0.45, "sine"], [3, 0.2, "sine"]]) {
