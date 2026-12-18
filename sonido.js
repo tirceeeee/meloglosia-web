@@ -1,6 +1,8 @@
 /* Como suena cada glifo: al pasar por encima se oye su nota (grave = octava 3, medio = 4, agudo = 5). El navegador
    solo deja sonar despues de un primer clic, por eso el boton de sonido. */
 (() => {
+  /* sin raton no se puede «pasar por encima»: en el movil los glifos no suenan ni hay boton */
+  if (matchMedia("(hover: none), (max-width: 700px)").matches) return;
   const SEMI = {DO: 0, RE: 2, MI: 4, FA: 5, SOL: 7, LA: 9, SI: 11};
   let ctx = null, activo = true, ultimo = "", cuando = 0, tope = null, vuelta = 0;
   const boton = document.createElement("button");

@@ -893,20 +893,27 @@ const cv = $("cv"), g = cv.getContext("2d");
 /* movil (pantalla estrecha): las notas se escriben de arriba hacia abajo y los glifos van girados 90 grados, como en el diseño responsive de Figma */
 let exporting = false, only = null;                  /* al guardar: solo las notas del fragmento */
 const isVertical = () => !exporting && window.innerWidth <= 700;
-const BAND = 1750;                                    /* alto del mundo que cabe a lo ancho en vertical (la franja donde caen las notas) */
+const BAND = 1750;  let middle = 1100;  const TOP = 120;   /* en movil: centro de la melodia y hueco bajo los botones */
+                                   /* alto del mundo que cabe a lo ancho en vertical (la franja donde caen las notas) */
 function draw(dt) {
   const dpr = Math.min(1.5, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const vert = isVertical(), scale = vert ? w / BAND : h / WORLD_H, view = (vert ? h : w) / scale, cx0 = w / 2 + scale * 1100;
+  const vert = isVertical(), scale = vert ? w / BAND : h / WORLD_H, view = (vert ? h : w) / scale, cx0 = w / 2 + scale * middle, top = vert ? TOP : 0;
   /* base: coordenadas del mundo -> pantalla; en vertical x del mundo (tiempo) baja y y del mundo (altura) va hacia la izquierda */
-  const base = (o, s) => vert ? [0, scale * s * dpr, -scale * s * dpr, 0, (cx0 - scale * o.y) * dpr, scale * (o.x - camera) * dpr]
+  const base = (o, s) => vert ? [0, scale * s * dpr, -scale * s * dpr, 0, (cx0 - scale * o.y) * dpr, (scale * (o.x - camera) + top) * dpr]
                               : [scale * s * dpr, 0, 0, scale * s * dpr, (o.x - camera) * scale * dpr, o.y * scale * dpr];
   const live = sounding(), head = live.length ? Math.max(...live.map(right)) : cursor;
-  const target = Math.max(0, head - view * 0.82);
+  const target = Math.max(0, head - view * (vert ? 0.62 : 0.82));
+  if (vert) {                                          /* la melodia se escribe en el centro de la pantalla */
+    let lo = 1e9, hi = -1e9;
+    for (const o of notes.slice(-8)) { lo = Math.min(lo, o.y + o.top * o.s); hi = Math.max(hi, o.y + o.bot * o.s); }
+    const goal = hi > lo ? (lo + hi) / 2 : 1100;
+    middle += (goal - middle) * (1 - Math.exp(-dt / 0.35));
+  }
   camGoal = Math.max(camGoal, target);                 /* la camara solo avanza: no vuelve atras cuando una forma cambia de ancho */
   camera += (camGoal - camera) * (1 - Math.exp(-dt / 0.08));
   /* si no suena nada y la escena no ha cambiado, no se repinta: el efecto de lava es lo que mas pesa */
-  const sig = [w, h, dpr, notes.length, sceneVersion, camera.toFixed(2), notes.reduce((s, o) => s + o.x + o.y + o.s * 1000 + o.seed + (o.kind ? o.kind.length : 0), 0)].join("|");
+  const sig = [w, h, dpr, notes.length, sceneVersion, camera.toFixed(2), vert ? middle.toFixed(0) : 0, notes.reduce((s, o) => s + o.x + o.y + o.s * 1000 + o.seed + (o.kind ? o.kind.length : 0), 0)].join("|");
   if (!live.length && sig === drawnKey) return;
   drawnKey = sig;
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -914,7 +921,7 @@ function draw(dt) {
   for (const o of notes) {
     if (right(o) < camera - 100 || o.x > camera + view + 100 || (only && !only.has(o))) continue;
     if (o.prev && (!only || only.has(o.prev))) {
-      g.setTransform(...(vert ? [0, scale * dpr, -scale * dpr, 0, cx0 * dpr, -camera * scale * dpr] : [scale * dpr, 0, 0, scale * dpr, -camera * scale * dpr, 0]));
+      g.setTransform(...(vert ? [0, scale * dpr, -scale * dpr, 0, cx0 * dpr, (top - camera * scale) * dpr] : [scale * dpr, 0, 0, scale * dpr, -camera * scale * dpr, 0]));
       link(o.prev, o);
     }
     g.setTransform(...base(o, o.s));
