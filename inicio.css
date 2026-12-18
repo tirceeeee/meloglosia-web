@@ -344,3 +344,5 @@ body.inicio{--cab:62px;--hueso:#d9d9d9;--negro:#070707;--linea:rgba(7,7,7,.16);b
 .sonido,.sonido[aria-pressed="true"],.inicio .head nav .sonido,.inicio:not(.dentro) .head nav .sonido{padding:3px;gap:0}
 /* el lienzo es la actividad principal: su boton va en color, con los naranjas y rosas de los glifos */
 .inicio .head nav a[href="lienzo.html"]{background:linear-gradient(120deg,#ffd23f,#ff7a1f 50%,#ff4f9a);color:#141214;font-weight:700;padding-left:22px;padding-right:22px;box-shadow:inset 1px 1px 1px rgba(255,255,255,.8),0 4px 14px rgba(255,79,154,.45)}
+/* la pregunta del final respira: el signo no se mete en el texto de debajo */
+.inicio .pregunta{line-height:1.12;margin-bottom:64px}

@@ -205,6 +205,15 @@ function tensionIn(list) {
   return false;
 }
 function judge(now) {
+  classify(now);
+  settle();
+}
+/* cuando se sabe la escala, las notas de la frase toman su color; una disonancia suelta solo tiñe lo que viene */
+function settle() {
+  if (!mood.kind || (mood.kind === "tensa" && !mood.whole)) return;
+  for (const o of mood.notes) if (o.kind && o.kind !== mood.kind && (o.kind !== "tensa" || mood.whole)) { o.kind = mood.kind; o.key = mood.key; sceneVersion++; }
+}
+function classify(now) {
   mood.notes = mood.notes.filter(o => !o.end || now - o.end < 7000).slice(-24);
   const list = mood.notes, w = new Array(12).fill(0);
   for (const o of list) {
@@ -212,6 +221,13 @@ function judge(now) {
     w[((o.midi % 12) + 12) % 12] += (0.25 + Math.min(dur, 1.5)) * Math.exp(-age / 5);
   }
   if (mood.first === null && list.length) mood.first = ((list[0].midi % 12) + 12) % 12;
+  /* lo que dicen los pentagramas: solo teclas negras es atonal; solo re bemol y fa sostenido, aspero */
+  const used = new Set(list.map(o => ((o.midi % 12) + 12) % 12));
+  mood.whole = used.size > 0 && [...used].every(p => [1, 3, 6, 8, 10].includes(p));
+  if (mood.whole) {
+    const rough = used.size === 2 && used.has(1) && used.has(6);
+    mood.kind = rough ? "tensa" : "neutra"; mood.key = rough ? "disonancia" : "atonal"; return;
+  }
   if (tensionIn(list)) { mood.kind = "tensa"; mood.key = "disonancia"; return; }
   if (mood.kind === "tensa") mood.kind = null;
   if (w.filter(v => v > 0).length < 3) return;      /* con una o dos notas no se puede saber */
@@ -255,7 +271,8 @@ const colorsOf = o => {
   return list[o.seed % list.length];
 };
 const cap = t => t.replace(/(^| )(\S)/g, (m, a, b) => a + b.toUpperCase());
-const colorKind = () => mood.kind || "neutra";   /* el color sale siempre de la melodia */
+/* con una o dos notas aun no se sabe: con mi, la o si bemol se supone menor; si no, mayor */
+const colorKind = () => mood.kind || (mood.notes.some(o => [3, 8, 10].includes(((o.midi % 12) + 12) % 12)) ? "triste" : "alegre");
 function paint(now, dt) {
   const live = sounding();
   if (!live.length && lastEnd && now - lastEnd > 5000) resetMood();   /* tras un silencio largo, melodia nueva */
@@ -442,7 +459,7 @@ function pickNotes(mag, rate) {
    Cada tecla o cuerda empieza con un golpe. Solo entonces se crea una nota, mirando lo que ha APARECIDO
    respecto a justo antes del golpe: asi no salen notas de mas por armonicos o por las que aun resuenan,
    y una nota repetida vuelve a contar. La nota dura mientras su frecuencia siga sonando. */
-const KEYS = {wait: 80, gap: 110, rise: 2, floor: 8, fresh: 0.35, hold: 0.22, again: 0.85};
+const KEYS = {wait: 80, gap: 110, rise: 2, floor: 8, fresh: 0.35, hold: 0.1, again: 0.85};
 const keys = {prev: null, hist: [], last: -1e9, pending: [], armed: true, levels: [], tune: [], done: null, midi: null, quiet: 0};
 function keysReset() { keys.prev = null; keys.hist = []; keys.last = -1e9; keys.pending = []; keys.armed = true; keys.levels = []; keys.tune = []; keys.done = null; keys.midi = null; keys.quiet = 0; }
 const around = (mag, f, rate) => { const k = Math.round(f * 8192 / rate); let m = 0; for (let j = k - 1; j <= k + 1; j++) m = Math.max(m, mag[j] || 0); return m; };
@@ -450,7 +467,7 @@ const around = (mag, f, rate) => { const k = Math.round(f * 8192 / rate); let m 
    sin esto un do podia leerse como su quinta (sol) si el sonido tenia la fundamental floja. Solo vale si
    esa nota esta de verdad entre lo que acaba de aparecer; si no (acordes), manda el analisis del espectro. */
 function withPitch(found, diff, buf, rate) {
-  const y = detectPitch(buf.subarray(buf.length - 2048 - Math.ceil(rate / (prof.fmin * 0.94))), rate);
+  const y = detectPitch(buf.subarray(buf.length - 1536 - Math.ceil(rate / (prof.fmin * 0.94))), rate);
   if (!y || y < prof.fmin * 0.97 || y > prof.fmax * 1.03) return found;
   let max = 0;
   for (let k = 9; k < diff.length; k++) max = Math.max(max, diff[k]);
@@ -464,14 +481,14 @@ function withPitch(found, diff, buf, rate) {
 /* Como un afinador: si no se ha notado ningun golpe (ataque suave, sonido flojo o lejos del micro) pero hay
    una nota clara y estable durante 160 ms, se escribe igualmente. No repite la que se acaba de apagar. */
 function tuner(buf, rate, rms, now, busy) {
-  if (rms <= gate()) {                     /* solo tras un silencio de verdad puede volver a escribirse la misma nota */
+  if (rms <= startGate()) {                /* solo tras un silencio de verdad puede volver a escribirse la misma nota */
     keys.tune = []; keys.quiet = keys.quiet || now;
     if (now - keys.quiet > 600) keys.done = null;
     return;
   }
   keys.quiet = 0;
   if (busy) { keys.tune = []; return; }
-  const y = detectPitch(buf.subarray(buf.length - 2048 - Math.ceil(rate / (prof.fmin * 0.94))), rate);
+  const y = detectPitch(buf.subarray(buf.length - 1536 - Math.ceil(rate / (prof.fmin * 0.94))), rate);
   if (!y || y < prof.fmin * 0.97 || y > prof.fmax * 1.03) { keys.tune = []; return; }
   const midi = Math.round(69 + 12 * Math.log2(y / 440));
   if (keys.tune.length && keys.tune[0].midi !== midi) keys.tune = [];
@@ -491,7 +508,7 @@ function listenKeys(buf, rate, rms, now, dt) {
   const sorted = [...keys.hist].sort((x, y) => x - y), usual = sorted.length ? sorted[sorted.length >> 1] : 0;
   keys.hist.push(flux); if (keys.hist.length > 40) keys.hist.shift();
   const over = flux > usual * KEYS.rise + KEYS.floor;
-  if (over && keys.armed && rms > gate() && now - keys.last > KEYS.gap) {
+  if (over && keys.armed && rms > startGate() && now - keys.last > KEYS.gap) {
     keys.last = now; keys.armed = false;
     const low = Math.min(rms, ...keys.levels.filter(l => now - l.t < 120).map(l => l.rms));
     keys.pending.push({t: now, before: spectrum(buf, rate, 8192), struck: rms > low * 1.6});
@@ -533,7 +550,7 @@ function listenKeys(buf, rate, rms, now, dt) {
     const e = around(mag, v.freq, rate) + around(mag, v.freq * 2, rate) * 0.5;
     v.peak = Math.max(v.peak, e);
     if (e < v.peak * KEYS.hold || rms <= gate()) v.low = v.low || now; else v.low = 0;
-    if (v.low && now - v.low > 90 && now - v.born > 160) { finish(v.note, v.low); voices.delete(midi); keys.done = midi; continue; }
+    if (v.low && now - v.low > 220 && now - v.born > 160) { finish(v.note, v.low); voices.delete(midi); keys.done = midi; continue; }
     refresh(v.note, level * (0.55 + 0.45 * v.share), now, dt);
   }
   readout(sounding(), now);
@@ -544,14 +561,20 @@ function analyse(buf, rate, now, dt) {
   let rms = 0;
   for (let i = buf.length - 1024; i < buf.length; i++) rms += buf[i] * buf[i];
   rms = Math.sqrt(rms / 1024);
+  hearRoom(rms, now);
   if (prof.quick) listenKeys(buf, rate, rms, now, dt);
   else if (mode === "one") {
-    const recent = buf.subarray(buf.length - 2048 - Math.ceil(rate / (prof.fmin * 0.94)));
-    listen(rms > gate() ? detectPitch(recent, rate) : 0, rms, now, dt);
+    const recent = buf.subarray(buf.length - 1536 - Math.ceil(rate / (prof.fmin * 0.94)));
+    let freq = rms > gate() ? detectPitch(recent, rate) : 0;
+    if (!freq && current && rms > gate()) {              /* cola de la nota: se sigue si la altura es la misma */
+      const loose = detectPitch(recent, rate, 0.4);
+      if (loose && Math.abs(69 + 12 * Math.log2(loose / 440) - current.midi) < 0.6) freq = loose;
+    }
+    listen(freq, rms, now, dt);
   } else {
     const struck = attack(buf, rate, dt);
     let found = [];
-    if (rms > gate()) { const mag = spectrum(buf, rate, 8192); found = pickNotes(mag.slice(), rate);
+    if (rms > (voices.size ? gate() : startGate())) { const mag = spectrum(buf, rate, 8192); found = pickNotes(mag.slice(), rate);
       const single = withPitch(found, mag, buf, rate);
       if (single.length === 1 && [...voices].every(([m, v]) => !v.note || m === single[0].midi)) found = single;               /* suena una sola nota: manda la altura medida en la onda */
     }
@@ -565,21 +588,25 @@ function loudness(rms) {            /* -42 dB (suave) ... -8 dB (fuerte) -> 0..1
   return clamp((20 * Math.log10(rms + 1e-6) + 42) / 34, 0, 1);
 }
 /* sensibilidad fija y alta: cualquier sonido por encima de -56 dB se escucha */
-const gate = () => Math.pow(10, -56.5 / 20);
-const MIC_BOOST = 2;      /* el microfono llega flojo (sin volumen automatico): se amplifica unos 6 dB */
+const gate = () => Math.pow(10, -60 / 20);
+/* para empezar una nota: algo mas fuerte que el fondo de la sala (zumbido, ventilador), que se mide mientras escucha */
+let room = 0, roomFrom = 0;
+const startGate = () => performance.now() - roomFrom < 280 ? 1 : clamp(room * 2, Math.pow(10, -52 / 20), 0.025);   /* el primer instante solo escucha la sala */
+function hearRoom(rms, now) { if (now - roomFrom > 150 && rms > 1e-5) room = !room || rms < room ? rms : Math.min(rms, room * 1.002); }
+const MIC_BOOST = 3.5;      /* el microfono llega flojo (sin volumen automatico): se amplifica unos 11 dB */
 
 /* YIN: frecuencia fundamental, o 0 si no hay una nota clara */
-function detectPitch(buf, rate) {
-  const W = 2048, minTau = Math.max(2, Math.floor(rate / (prof.fmax * 1.06))), maxTau = Math.min(Math.ceil(rate / (prof.fmin * 0.94)), buf.length - W);
+function detectPitch(buf, rate, clear = prof.clear) {
+  const W = 1536, minTau = Math.max(2, Math.floor(rate / (prof.fmax * 1.06))), maxTau = Math.min(Math.ceil(rate / (prof.fmin * 0.94)), buf.length - W);
   const d = new Float32Array(maxTau + 1);
   let sum = 0, best = 0;
   d[0] = 1;
   for (let tau = 1; tau <= maxTau; tau++) {
     let acc = 0;
-    for (let i = 0; i < W; i++) { const x = buf[i] - buf[i + tau]; acc += x * x; }
+    for (let i = buf.length - W; i < buf.length; i++) { const x = buf[i] - buf[i - tau]; acc += x * x; }
     sum += acc;
     d[tau] = sum ? acc * tau / sum : 1;
-    if (tau > minTau + 1 && d[tau - 1] < prof.clear && d[tau] > d[tau - 1]) { best = tau - 1; break; }
+    if (tau > minTau + 1 && d[tau - 1] < clear && d[tau] > d[tau - 1]) { best = tau - 1; break; }
   }
   if (!best) return 0;
   const a = d[best - 1], b = d[best], c = d[best + 1], den = a - 2 * b + c;
@@ -592,7 +619,7 @@ function listen(freq, rms, now, dt) {
   const st = freq && rms > gate() ? 69 + 12 * Math.log2(freq / 440) : null;
   if (st === null) {
     if (!heard.silentSince) heard.silentSince = now;
-    if (current && now - heard.silentSince > 200) { endNote(heard.silentSince); heard.midi = null; heard.count = 0; heard.recent = []; }
+    if (current && now - heard.silentSince > 320) { endNote(heard.silentSince); heard.midi = null; heard.count = 0; heard.recent = []; }
     return;
   }
   /* tras un hueco corto vuelve a entrar con fuerza: es otra pulsacion, no la misma nota que se apaga */
@@ -605,7 +632,8 @@ function listen(freq, rms, now, dt) {
   heard.recent.push({t: now, rms, st});
   let midi = Math.round(st);
   /* vibrato: la altura oscila alrededor de la nota. Para saltar a la nota vecina tiene que moverse la media */
-  if (current ? Math.abs(midi - current.midi) === 1 : heard.recent.length > 3) {
+  const cut = heard.recent.some(s => now - s.t < 120 && s.rms < heard.peak * 0.6);
+  if (current ? Math.abs(midi - current.midi) === 1 && !cut : heard.recent.length > 3) {
     const near = heard.recent.filter(s => Math.abs(s.st - st) < 2);
     midi = Math.round(near.reduce((a, s) => a + s.st, 0) / near.length);
   }
@@ -615,10 +643,16 @@ function listen(freq, rms, now, dt) {
   const again = current && midi === current.midi && now - current.t0 > 250 && now - (heard.dipped || -1e9) < 150 && rise > 2.2;
   /* una octava o una quinta por encima sin golpe nuevo suele ser un armonico de la nota que sigue sonando */
   const harmonic = current && [12, 19, 24].includes(Math.abs(midi - current.midi)) && rise < 1.6;
-  const fresh = heard.count >= 3 && now - heard.since >= (harmonic ? 250 : 40) && (!current || midi !== current.midi);
+  const held = heard.recent.filter(s => s.t >= heard.since).map(s => s.st);
+  const stable = held.length > 1 && Math.max(...held.slice(-4)) - Math.min(...held.slice(-4)) < 0.7;
+  const fresh = (stable || (current && Math.abs(midi - current.midi) <= 1)) && (current || rms > startGate()) && heard.count >= 2 && now - heard.since >= (harmonic ? 250 : 25) && (!current || midi !== current.midi);
   if (fresh || again) {
+    /* el arranque de un vibrato puede leerse medio tono arriba o abajo: se corrige la forma, no se anade otra */
+    const fix = !again && !cut && current && Math.abs(midi - current.midi) <= 2 && now - current.t0 < 330 && notes[notes.length - 1] === current;
+    const t0 = fix ? current.t0 : again ? now : heard.since;
+    if (fix) { notes.pop(); cursor = current.cursorBefore; current = null; sceneVersion++; }
     startNote(midi, rms, now);
-    current.t0 = again ? now : heard.since;
+    current.t0 = t0;
     heard.peak = rms; heard.recent = [{t: now, rms, st}]; heard.dipped = 0;
   } else if (current) { heard.peak = Math.max(heard.peak * 0.995, rms); updateNote(rms, now, dt); }
 }
@@ -655,6 +689,7 @@ function stopAll() {
 let take = 0;                 /* cada vez que se vuelve a escuchar empieza un tramo: las pausas no cuentan en la duracion */
 function go(button, message) {
   take++;
+  room = 0; roomFrom = performance.now();
   running = true; lastT = performance.now(); lastEnd = 0; lastOnset = 0;
   resetMood();
   button.classList.add("on");
@@ -665,7 +700,7 @@ $("mic").onclick = async () => {
   const mine = session;
   $("msg").textContent = "Esperando permiso para el micrófono…";
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+    const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: {ideal: 0}}});
     if (mine !== session) { stream.getTracks().forEach(t => t.stop()); return; }
     setup();
     const src = ctx.createMediaStreamSource(stream);
@@ -867,7 +902,7 @@ let exporting = false, only = null;                  /* al guardar: solo las not
 const isVertical = () => !exporting && window.innerWidth <= 700;
 const BAND = 1750;                                    /* alto del mundo que cabe a lo ancho en vertical (la franja donde caen las notas) */
 function draw(dt) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const vert = isVertical(), scale = vert ? w / BAND : h / WORLD_H, view = (vert ? h : w) / scale, cx0 = w / 2 + scale * 1100;
   /* base: coordenadas del mundo -> pantalla; en vertical x del mundo (tiempo) baja y y del mundo (altura) va hacia la izquierda */
