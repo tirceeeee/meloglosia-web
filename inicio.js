@@ -89,9 +89,7 @@ function wear(el, used) {
 for (const section of document.querySelectorAll(".glifos")) {
   const kind = section.dataset.kind, rows = section.querySelector(".escala"), cells = [];
   const used = [...new Set(REG.flatMap(r => NOTAS.flatMap(n => colors(kind, n, r))))];
-  document.querySelector(`.muestra[data-kind="${kind}"] .paleta`).innerHTML = used.map(c => `<span><i style="background:${c}"></i><b>${c}</b></span>`).join("");
   wear(section, used);
-  wear(document.querySelector(`.muestra[data-kind="${kind}"]`), used);
   if (kind) wear(document.querySelector(`.capitulos a[data-kind="${kind}"]`), used);
   let reg = "grave";
   rows.insertAdjacentHTML("beforeend", `<h3>Original</h3><div class="fila-glifos"></div>`);
@@ -292,7 +290,7 @@ function frame(time) {
       sliders[i].value = Math.round(def === min ? min + (1 - Math.cos(phase)) / 2 * (max - min) : def + wave * (wave < 0 ? def - min : max - def));
     }
     sliders.forEach((s, i) => {
-      now[i] += (s.value - now[i]) * 0.2;
+      now[i] += (s.value - now[i]) * (playing.has(i) ? 1 : 0.55);      /* al mover la barra, la forma va con el dedo */
       if (Math.abs(s.value - now[i]) < 0.5) now[i] = +s.value;
       $(AXES[i] + "-v").textContent = s.value;
     });
@@ -339,4 +337,3 @@ chapter();
 addEventListener("popstate", () => { $("ficha").close(); document.body.style.overflow = ""; stop(); });
 requestAnimationFrame(frame);
 wear(document.querySelector(".fin"), ["alegre", "triste", "tensa"].map(k => FIGMA_COLORS[k].DO_grave[0]).concat(NEUTRA[0][0]));
-wear(document.querySelector(".colores"), ["alegre", "triste", "tensa"].map(k => FIGMA_COLORS[k].DO_grave[0]).concat(NEUTRA[0][0]));

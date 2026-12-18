@@ -89,7 +89,7 @@
   function viva(time) {
     requestAnimationFrame(viva);
     const r = vivo.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
-    if (r.bottom < 0 || r.top > innerHeight || !r.width) return;
+    if (r.bottom < 0 || r.top > innerHeight || !r.width || document.getElementById("ficha").open) return;
     const W = Math.round(vivo.clientWidth * dpr), H = Math.round(vivo.clientHeight * dpr);
     if (vivo.width !== W || vivo.height !== H) { vivo.width = W; vivo.height = H; }
     const now = still ? 0 : time % (VUELTA * PARTS.length), i = Math.floor(now / VUELTA), t = now - i * VUELTA;

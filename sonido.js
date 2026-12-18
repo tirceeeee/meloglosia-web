@@ -13,7 +13,7 @@
     + '<g fill="none" stroke="#1c1a1f" stroke-width="3" stroke-linecap="round"><path class="ondas" d="M21.500 12.500a5 5 0 0 1 0 7M25 8.500a10.500 10.500 0 0 1 0 15"/><path class="tachado" d="M22 12.500l7 7m0-7l-7 7"/></g></svg><span></span>';
   const rotulo = boton.lastChild;
   const pinta = () => {
-    rotulo.textContent = !activo ? "Silencio" : listo() ? "Sonido" : "Haz clic para oír";
+    rotulo.textContent = !activo ? "Silencio" : listo() ? "Sonido" : "Activar";
     boton.setAttribute("aria-pressed", !activo);
     boton.setAttribute("aria-label", activo ? "Silenciar la web" : "Activar el sonido de la web");
     boton.classList.remove("suena");

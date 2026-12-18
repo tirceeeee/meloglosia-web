@@ -321,3 +321,15 @@ body.inicio{--cab:62px;--hueso:#d9d9d9;--negro:#070707;--linea:rgba(7,7,7,.16);b
 .inicio .head nav .sonido.suena svg{transform:scale(1.22)}
 .sonido .tachado,.sonido[aria-pressed="true"] .ondas{display:none}
 .sonido[aria-pressed="true"] .tachado{display:inline}
+/* sin selector de registro: las filas muestran el grave; medio y agudo se ven en la ficha y los pentagramas */
+.inicio .glifos .registros{display:none}
+/* el menu no se mueve: el rotulo del altavoz tiene ancho fijo y los botones no saltan al pasar */
+.inicio .head nav .sonido span{width:8.8em;min-width:0}
+.inicio .head nav a:hover,.inicio .head nav .sonido:hover{transform:none}
+@media(max-width:800px){.inicio .head nav .sonido span{width:1px}}
+/* sin filtro de caracter: se recorre la pagina */
+.inicio .capitulos{display:none}
+/* ficha mas ligera: basta con desenfocar el fondo una vez, no en cada capa */
+#ficha,#ficha .mesa>canvas{backdrop-filter:none;-webkit-backdrop-filter:none}
+#ficha{background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(217,217,217,.66) 55%,rgba(255,255,255,.6))}
+#ficha::backdrop{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
