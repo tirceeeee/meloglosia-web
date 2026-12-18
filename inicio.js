@@ -3,7 +3,8 @@
 const $ = id => document.getElementById(id);
 const NOTAS = ["DO", "RE", "MI", "FA", "SOL", "LA", "SI"], REG = ["grave", "medio", "agudo"];
 const NEUTRA = [["#f4a6c0", "#1f9bb5"], ["#a7d8c7", "#ff5a3c"]];     /* la misma que usa el lienzo */
-const colors = (kind, note, reg) => kind === "neutra" ? NEUTRA[(NOTAS.indexOf(note) + REG.indexOf(reg)) % 2] : FIGMA_COLORS[kind][note + "_" + reg];
+/* atonal va en rosas y fucsias; las combinaciones asperas, en la paleta que antes era la atonal */
+const colors = (kind, note, reg) => kind === "tensa" ? NEUTRA[(NOTAS.indexOf(note) + REG.indexOf(reg)) % 2] : FIGMA_COLORS[kind === "neutra" ? "tensa" : kind][note + "_" + reg];
 
 /* trazado de Figma -> contornos (poligonos) centrados en el origen */
 function loopsOf(key) {

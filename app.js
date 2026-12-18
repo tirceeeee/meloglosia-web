@@ -249,8 +249,9 @@ const PALETTES = {
 const INK = "#1d1b1e";
 const colorsOf = o => {
   if (!o.kind) return [INK, INK];
-  if (FIGMA_COLORS[o.kind]) return FIGMA_COLORS[o.kind][rowOf(o.name)];   /* los colores de la tabla de Figma */
-  const list = PALETTES[o.kind];
+  if (o.kind === "neutra") return FIGMA_COLORS.tensa[rowOf(o.name)];     /* atonal: rosas y fucsias */
+  if (o.kind !== "tensa" && FIGMA_COLORS[o.kind]) return FIGMA_COLORS[o.kind][rowOf(o.name)];   /* los colores de la tabla de Figma */
+  const list = PALETTES[o.kind === "tensa" ? "neutra" : o.kind];       /* asperas: los que no son rosas */
   return list[o.seed % list.length];
 };
 const cap = t => t.replace(/(^| )(\S)/g, (m, a, b) => a + b.toUpperCase());

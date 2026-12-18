@@ -28,8 +28,8 @@ button.glass:active,label.glass:active{transform:translateY(1px)}
 :root{transition:--tint .45s}
 :root[data-mood="alegre"]{--tint:#ff7a1f}   /* mayor: naranja */
 :root[data-mood="triste"]{--tint:#3557d4}   /* menor: azul */
-:root[data-mood="tensa"]{--tint:#ff2f5a}    /* tension: rojo */
-:root[data-mood="neutra"]{--tint:#f4a6c0}   /* atonal: neutro (el rosa suave de la paleta neutra) */
+:root[data-mood="tensa"]{--tint:#f4a6c0}    /* combinaciones asperas */
+:root[data-mood="neutra"]{--tint:#ff2f5a}   /* atonal: rosa fuerte */
 .glass.on,.glass.sel,.pill.glass.on,.pill.glass.sel{background:linear-gradient(135deg,color-mix(in srgb,var(--tint) 58%,transparent),color-mix(in srgb,var(--tint) 24%,transparent) 60%,color-mix(in srgb,var(--tint) 34%,transparent));
   box-shadow:inset 1.5px 1.5px 1.5px rgba(255,255,255,.85),inset -1px -1.5px 2px rgba(190,205,255,.6),inset 0 0 0 .5px rgba(255,255,255,.55),0 4px 4px rgba(0,0,0,.25)}
 
@@ -162,4 +162,5 @@ canvas{position:absolute;inset:0;width:100%;height:100%;filter:url(#lava)}
   #posterOptions canvas{max-height:none;width:100%}
 }
 /* boton para volver al menu */
-.links a.volver{display:inline-flex;align-items:center;text-decoration:none;color:inherit;color:#141214;padding:0 16px;min-height:34px;font-size:13px}
+.links a.volver{display:inline-flex;align-items:center;text-decoration:none;color:inherit;color:#141214;padding:0 16px;min-height:42px;font-size:15px;font-weight:500}
+@media(max-width:700px){ .links a.volver{font-size:12px;min-height:34px} }

@@ -12,20 +12,25 @@
     return [g, w, h, dpr];
   }
 
-  /* ---------- pentagramas: las doce notas de cada registro ---------- */
-  const DOCE = [["DO", 0], ["DO", 1], ["RE", -1], ["RE", 0], ["RE", 1], ["MI", -1], ["MI", 0], ["FA", 0], ["FA", 1], ["SOL", -1], ["SOL", 0], ["SOL", 1], ["LA", -1], ["LA", 0], ["LA", 1], ["SI", -1], ["SI", 0]];
+  /* ---------- pentagramas: en cada caracter, solo sus notas ---------- */
+  const ESCALAS = {
+    alegre: [["DO", 0], ["RE", 0], ["MI", 0], ["FA", 0], ["SOL", 0], ["LA", 0], ["SI", 0]],          /* do mayor */
+    triste: [["DO", 0], ["RE", 0], ["MI", -1], ["FA", 0], ["SOL", 0], ["LA", -1], ["SI", -1]],       /* do menor */
+    neutra: [["DO", 1], ["RE", 1], ["FA", 1], ["SOL", 1], ["LA", 1]],                                /* fuera de do mayor */
+    tensa: [["RE", -1], ["FA", 1]]                                                                   /* ni en mayor ni en menor */
+  };
   const ALTURAS = [{reg: "agudo", oct: 5, clave: "sol"}, {reg: "medio", oct: 4, clave: "sol"}, {reg: "grave", oct: 3, clave: "fa"}];
   const TEORIA = {
     alegre: {texto: "La escala mayor avanza así: tono, tono, semitono, tono, tono, tono, semitono. Do mayor son las teclas blancas de do a do. Su tercera (do a mi) mide dos tonos, y eso hace que suene abierta y luminosa.",
-      pie: "En color pleno, las notas de do mayor. Atenuadas, las teclas negras, que quedan fuera.", fuera: true},
-    triste: {texto: "La escala menor natural avanza así: tono, semitono, tono, tono, semitono, tono, tono. La menor usa las mismas teclas blancas, pero empezando en la. Su tercera (la a do) mide un tono y medio: suena recogida y melancólica.",
-      pie: "En color pleno, las notas de la menor. Atenuadas, las teclas negras, que quedan fuera.", fuera: true},
-    neutra: {texto: "En la música atonal ninguna nota hace de casa: la melodía no encaja en ninguna escala mayor ni menor y mezcla teclas blancas y negras. No suena alegre ni triste, sino extraña.",
-      pie: "En lo atonal valen las doce notas por igual. Las teclas negras deforman el glifo."},
-    tensa: {texto: "La tensión no es una escala, sino combinaciones que rozan: un semitono que va y vuelve (mi fa mi fa), el acorde disminuido (si re fa) y el tritono (fa si). El oído se queda esperando que se resuelvan.",
-      pie: "Las doce notas en la paleta de tensión. Las teclas negras deforman el glifo."}
+      pie: "Las siete notas de do mayor."},
+    triste: {texto: "La escala menor natural avanza así: tono, semitono, tono, tono, semitono, tono, tono. Desde do cambia tres notas respecto a la mayor: mi, la y si bajan medio tono. Su tercera (do a mi bemol) mide un tono y medio: suena recogida y melancólica.",
+      pie: "Las siete notas de do menor."},
+    neutra: {texto: "En la música atonal ninguna nota hace de casa: la melodía no encaja en ninguna escala mayor ni menor. No suena alegre ni triste, sino extraña.",
+      pie: "Las cinco notas que quedan fuera de do mayor."},
+    tensa: {texto: "La tensión no es una escala, sino notas que rozan. Contra un do, el re bemol choca a un semitono y el fa sostenido forma el tritono. El oído se queda esperando que se resuelvan.",
+      pie: "Las dos notas que no entran ni en do mayor ni en do menor."}
   };
-  function partitura(cv, kind, {reg, oct, clave}, fuera) {
+  function partitura(cv, kind, {reg, oct, clave}) {
     const [g, w] = lienzo(cv), gap = Math.max(9, Math.min(18, w / 46));
     const y = p => gap + (12 - p) * gap / 2;                   /* p: 0 = linea de abajo, cada paso media linea */
     const base = clave === "sol" ? 4 * 7 + PASO.MI : 2 * 7 + PASO.SOL;
@@ -36,14 +41,13 @@
     const musica = size => `${size}px "Segoe UI Symbol","Noto Music","Apple Symbols",serif`;
     if (clave === "sol") { g.font = musica(gap * 5); g.fillText("\u{1D11E}", 2, y(0) + gap); }
     else { g.font = musica(gap * 4.2); g.fillText("\u{1D122}", 2, y(2) + gap * 0.55); }
-    const left = gap * 3.6, step = (w - left) / DOCE.length, size = Math.min(gap * 2.5, step * 0.9);
-    DOCE.forEach(([note, alt], i) => {
+    const left = gap * 3.6, step = (w - left) / 7, size = Math.min(gap * 2.5, step * 0.9);
+    ESCALAS[kind].forEach(([note, alt], i) => {
       const x = left + step * (i + 0.5), p = oct * 7 + PASO[note] - base;
       for (let q = -2; q >= p; q -= 2) line(x - size * 0.62, y(q), x + size * 0.62, y(q));
       for (let q = 10; q <= p; q += 2) line(x - size * 0.62, y(q), x + size * 0.62, y(q));
       const loops = variable(note + "_" + reg, alt ? {ALTR: alt > 0 ? 1000 : 0} : {}), [x0, y0, x1, y1] = bounds(alt ? variable(note + "_" + reg, {}) : loops), k = size / Math.max(x1 - x0, y1 - y0);   /* la medida la da la forma original: el bemol y el sostenido se ven como variacion suya */
       g.save();
-      g.globalAlpha = alt && fuera ? 0.5 : 1;
       g.translate(x, y(p)); g.scale(k, k);
       paintGlyph(g, loops, FIGMA_FORMS[note + "_" + reg + "_original"][4], ...colors(kind, note, reg));
       g.restore();
@@ -56,7 +60,7 @@
   }
   function suena(e) {                                           /* la nota del pentagrama que se esta senalando */
     const cv = e.currentTarget, w = cv.clientWidth, gap = Math.max(9, Math.min(18, w / 46)), left = gap * 3.6;
-    const nota = DOCE[Math.floor((e.offsetX - left) / ((w - left) / DOCE.length))];
+    const nota = ESCALAS[cv.dataset.kind][Math.floor((e.offsetX - left) / ((w - left) / 7))];
     const cual = nota ? nota.join() : "";
     if (cual === cv.dataset.cual && e.type === "pointermove") return;
     cv.dataset.cual = cual;
@@ -66,18 +70,19 @@
   for (const section of document.querySelectorAll(".glifos")) {
     const kind = section.dataset.kind, t = TEORIA[kind], box = document.createElement("div");
     box.className = "teoria";
-    box.innerHTML = `<p>${t.texto}</p>` + ALTURAS.map(a => `<figure><figcaption>${a.reg} · clave de ${a.clave}</figcaption><canvas role="img" aria-label="Todas las notas, con bemoles y sostenidos, en registro ${a.reg}, escritas con glifos en un pentagrama en clave de ${a.clave}"></canvas></figure>`).join("") + `<p class="teoria-pie">${t.pie}</p>`;
+    box.innerHTML = `<p>${t.texto}</p>` + ALTURAS.map(a => `<figure><figcaption>${a.reg} · clave de ${a.clave}</figcaption><canvas role="img" aria-label="${t.pie} Registro ${a.reg}, escritas con glifos en un pentagrama en clave de ${a.clave}"></canvas></figure>`).join("") + `<p class="teoria-pie">${t.pie}</p>`;
     section.querySelector("header").after(box);
     box.querySelectorAll("canvas").forEach((cv, i) => {
       cv.dataset.reg = ALTURAS[i].reg;
+      cv.dataset.kind = kind;
       cv.onpointermove = cv.onpointerdown = suena; cv.onpointerleave = () => { cv.dataset.cual = ""; };
-      partituras.push([cv, kind, ALTURAS[i], t.fuera]);
+      partituras.push([cv, kind, ALTURAS[i]]);
     });
   }
   function escribir() {
-    for (const [cv, kind, altura, fuera] of partituras) {
+    for (const [cv, kind, altura] of partituras) {
       cv.style.height = Math.max(9, Math.min(18, cv.clientWidth / 46)) * 11.5 + "px";
-      partitura(cv, kind, altura, fuera);
+      partitura(cv, kind, altura);
     }
   }
 
