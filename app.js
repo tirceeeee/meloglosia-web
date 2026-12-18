@@ -205,15 +205,6 @@ function tensionIn(list) {
   return false;
 }
 function judge(now) {
-  classify(now);
-  settle();
-}
-/* cuando se sabe la escala, las notas de la frase toman su color; una disonancia suelta solo tiñe lo que viene */
-function settle() {
-  if (!mood.kind || (mood.kind === "tensa" && !mood.whole)) return;
-  for (const o of mood.notes) if (o.kind && o.kind !== mood.kind && (o.kind !== "tensa" || mood.whole)) { o.kind = mood.kind; o.key = mood.key; sceneVersion++; }
-}
-function classify(now) {
   mood.notes = mood.notes.filter(o => !o.end || now - o.end < 7000).slice(-24);
   const list = mood.notes, w = new Array(12).fill(0);
   for (const o of list) {
@@ -232,8 +223,10 @@ function classify(now) {
   if (mood.kind === "tensa") mood.kind = null;
   if (w.filter(v => v > 0).length < 3) return;      /* con una o dos notas no se puede saber */
   let major = {r: -2}, minor = {r: -2};
+  const total = w.reduce((a, v) => a + v, 0);
+  const outside = (k, scale) => w.reduce((a, v, i) => scale.includes((i - k + 12) % 12) ? a : a + v, 0) / total;   /* lo que no cabe en esa escala resta */
   for (let k = 0; k < 12; k++) {
-    const M = correlate(w, MAJOR, k), m = correlate(w, MINOR, k);
+    const M = correlate(w, MAJOR, k) - 1.5 * outside(k, [0,2,4,5,7,9,11]), m = correlate(w, MINOR, k) - 1.5 * outside(k, [0,2,3,5,7,8,10,11]);
     /* do mayor y la menor usan las mismas notas: decide tambien la nota con la que empieza la melodia */
     const home = k === mood.first ? 0.2 : 0;
     if (M + home > major.r) major = {r: M + home, k};
