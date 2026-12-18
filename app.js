@@ -828,7 +828,7 @@ function playMood(name) {
   go($("p" + name), "Melodía de prueba " + name.toLowerCase() + ".");
 }
 for (const name of Object.keys(MOODS)) $("p" + name).onclick = () => playMood(name);
-$("stop").onclick = () => { stopAll(); $("msg").textContent = "En pausa. Cuando la melodía haya acabado, pulsa «Terminar»."; };
+$("stop").onclick = () => { stopAll(); $("msg").textContent = "En pausa. Cuando la melodía haya acabado, pulsa «Sacar póster»."; };
 $("done").onclick = () => {
   stopAll();
   if (notes.length < 3) { $("msg").textContent = "Para crear el póster hacen falta al menos tres notas."; return; }
