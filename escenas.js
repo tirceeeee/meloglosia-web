@@ -41,7 +41,7 @@
       const x = left + step * (i + 0.5), p = oct * 7 + PASO[note] - base;
       for (let q = -2; q >= p; q -= 2) line(x - size * 0.62, y(q), x + size * 0.62, y(q));
       for (let q = 10; q <= p; q += 2) line(x - size * 0.62, y(q), x + size * 0.62, y(q));
-      const loops = variable(note + "_" + reg, alt ? {ALTR: alt > 0 ? 1000 : 0} : {}), [x0, y0, x1, y1] = bounds(loops), k = size / Math.max(x1 - x0, y1 - y0);
+      const loops = variable(note + "_" + reg, alt ? {ALTR: alt > 0 ? 1000 : 0} : {}), [x0, y0, x1, y1] = bounds(alt ? variable(note + "_" + reg, {}) : loops), k = size / Math.max(x1 - x0, y1 - y0);   /* la medida la da la forma original: el bemol y el sostenido se ven como variacion suya */
       g.save();
       g.globalAlpha = alt && fuera ? 0.5 : 1;
       g.translate(x, y(p)); g.scale(k, k);
@@ -50,7 +50,7 @@
       g.textAlign = "center";
       if (alt && step > size * 1.6) { g.font = musica(gap * 1.1); g.textBaseline = "middle"; g.fillText(alt > 0 ? "♯" : "♭", x - size * 0.6, y(p)); g.textBaseline = "alphabetic"; }
       g.font = `500 ${Math.max(8, gap * 0.62)}px "Plus Jakarta Sans",sans-serif`;
-      g.fillText(NOMBRE[note] + (alt > 0 ? "♯" : alt < 0 ? "♭" : ""), x, y(-5) + gap * 0.2);
+      g.fillText(NOMBRE[note] + (alt > 0 ? "♯" : alt < 0 ? "♭" : ""), x, y(-5) + gap * 1.3);
       g.textAlign = "start";
     });
   }
@@ -76,7 +76,7 @@
   }
   function escribir() {
     for (const [cv, kind, altura, fuera] of partituras) {
-      cv.style.height = Math.max(9, Math.min(18, cv.clientWidth / 46)) * 10.4 + "px";
+      cv.style.height = Math.max(9, Math.min(18, cv.clientWidth / 46)) * 11.5 + "px";
       partitura(cv, kind, altura, fuera);
     }
   }
@@ -258,7 +258,6 @@
     f.fillStyle = "#070707"; f.font = '600 12px "Plus Jakarta Sans",sans-serif';
     g.setTransform(escala * dpr, 0, 0, escala * dpr, -camara * escala * dpr, oy * dpr);
     for (const o of vistas) {
-      if (o.rotulo) f.fillText(o.rotulo.toUpperCase(), (o.x - camara) * escala, 14);
       if (derecha(o) < camara - 600) continue;
       if (o.prev) union(g, o.prev, o);
       g.save(); g.translate(o.x, o.y); g.scale(o.s, o.s); glifo(g, o); g.restore();

@@ -135,3 +135,31 @@ canvas{position:absolute;inset:0;width:100%;height:100%;filter:url(#lava)}
   #msg{bottom:auto;top:104px;font-size:12px;max-width:70vw}
   #hint{font-size:14px;padding:90px 70px 20px 20px}
 }
+
+/* poster de la melodia: tres composiciones para elegir (sus canvas no llevan el filtro de lava) */
+#poster{position:fixed;inset:0;z-index:60;background:rgba(40,36,44,.78);display:flex;align-items:center;justify-content:center;gap:28px;padding:24px;box-sizing:border-box;overflow:auto}
+#poster[hidden]{display:none}
+#posterOptions{display:flex;gap:18px;justify-content:center;min-width:0}
+#posterOptions button{padding:0;border:0;background:none;cursor:pointer;border-radius:6px;outline:3px solid transparent;outline-offset:4px;line-height:0;min-width:0;opacity:.72;transition:opacity .2s,outline-color .2s}
+#posterOptions button[aria-checked="true"]{opacity:1;outline-color:#fff}
+#posterOptions canvas{filter:none;position:static;width:auto;height:auto;max-width:100%;max-height:calc(100vh - 80px);box-shadow:0 16px 44px rgba(0,0,0,.35)}
+#posterSide{width:270px;flex:none;display:flex;flex-direction:column;gap:12px;background:var(--bg);border-radius:24px;padding:20px}
+#posterSide label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut)}
+#posterSide input{font:inherit;font-size:15px;color:var(--fg);border:1px solid #bbb;border-radius:12px;padding:9px 11px;background:#fff}
+#posterInfo{margin:0;font-size:13px;line-height:1.6;color:var(--mut);white-space:pre-line}
+@media (max-width:1100px){
+  #poster{flex-direction:column;justify-content:flex-start;gap:16px;padding:14px}
+  #posterOptions{width:100%;gap:10px}
+  #posterOptions canvas{max-height:56vh}
+  #posterSide{width:min(100%,420px);box-sizing:border-box}
+}
+@media (max-width:700px){
+  .controls{gap:6px}
+  #done{order:6;font-size:0;padding:0 9px;min-width:0}
+  #done::after{content:"Terminar";font-size:12px}
+  #posterOptions{justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;flex:none;padding:8px}
+  #posterOptions button{flex:0 0 68%;scroll-snap-align:center}
+  #posterOptions canvas{max-height:none;width:100%}
+}
+/* boton para volver al menu */
+.links a.volver{display:inline-flex;align-items:center;text-decoration:none;color:inherit;color:#141214;padding:0 16px;min-height:34px;font-size:13px}

@@ -316,7 +316,7 @@ function move(dir) {                                           /* glifo anterior
 $("nota").innerHTML = NOTAS.map(n => `<option value="${n}">${cap(n)}</option>`).join("");
 $("nota").onchange = $("registro").onchange = choose;
 sliders.forEach((s, i) => s.addEventListener("input", () => play(i, false)));
-document.querySelectorAll("[data-eje]").forEach((b, i) => b.onclick = () => play(i, !playing.has(i)));
+document.querySelectorAll("#ficha [data-eje]").forEach((b, i) => b.onclick = () => play(i, !playing.has(i)));
 $("mover").onclick = () => { const on = playing.size !== AXES.length; AXES.forEach((_, i) => play(i, on)); };
 $("reset").onclick = () => { stop(); sliders.forEach((s, i) => s.value = RANGE[i][2]); };
 $("anterior").onclick = () => move(-1);

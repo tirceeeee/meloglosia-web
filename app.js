@@ -3,7 +3,7 @@ const NOTES = ["do","re","mi","fa","sol","la","si"], REG = ["low","mid","high"],
 /* semitono (0 = do) -> [nota, alteracion] */
 const AS_SHARP = [[0,0],[0,1],[1,0],[1,1],[2,0],[3,0],[3,1],[4,0],[4,1],[5,0],[5,1],[6,0]];
 const AS_FLAT  = [[0,0],[1,-1],[1,0],[2,-1],[2,0],[3,0],[4,-1],[4,0],[5,-1],[5,0],[6,-1],[6,0]];
-const WORLD_H = 2300, GAP = 70;
+const WORLD_H = 2300, GAP = 70, SPEED = 650;      /* SPEED: lo que se alarga una nota mantenida por segundo */
 /* rango en Hz, modo y ajustes de cada instrumento */
 const PROFILES = {
   general:  {name:"Cualquiera",          fmin:60,  fmax:2100, mode:"one",  sens:70, clear:0.15, hold:3, sub:0.45, k:1},
@@ -112,7 +112,7 @@ function heightOf(n, octave) {                           /* devuelve el CENTRO d
 }
 function makeNote(midi, level, now) {
   const semi = ((midi % 12) + 12) % 12, octave = Math.floor(midi / 12) - 1;
-  const [n, alt] = ($("spell").value === "sharp" ? AS_SHARP : AS_FLAT)[semi];
+  const [n, alt] = AS_SHARP[semi];
   /* registro segun la octava que suena: hasta la 3 grave, la 4 (la del do central) media, de la 5 en adelante aguda */
   const r = clamp(octave - 3, 0, 2);
   /* ritmo: notas seguidas -> glifo estrecho; espaciadas -> ancho */
@@ -137,6 +137,8 @@ function push(o) {
   o.prev = before(o);
   mood.notes.push(o);
   judge(o.t0);
+  o.key = mood.key;
+  o.take = take;
   o.kind = colorKind();                        /* el color se decide al nacer la nota y ya no cambia */
   notes.push(o);
   if (notes.length > 5000) notes.shift();        /* se guardan enteras las melodias largas */
@@ -155,7 +157,7 @@ function refresh(o, level, now, dt) {
   o.wght = 100 + 800 * o.level;
   o.expn = 1000 * o.level;
   o.alt += (o.altTarget - o.alt) * (1 - Math.exp(-dt / 0.12));
-  o.L = Math.max(0, (now - o.t0 - 220) / 1000 * +$("speed").value / o.s);
+  o.L = Math.max(0, (now - o.t0 - 220) / 1000 * SPEED / o.s);
   build(o);
 }
 function readout(list, now) {
@@ -252,20 +254,15 @@ const colorsOf = o => {
   return list[o.seed % list.length];
 };
 const cap = t => t.replace(/(^| )(\S)/g, (m, a, b) => a + b.toUpperCase());
-function colorKind() {
-  const choice = $("colorMode").value;
-  return choice === "auto" ? (mood.kind || "neutra") : choice === "off" ? null : choice;
-}
+const colorKind = () => mood.kind || "neutra";   /* el color sale siempre de la melodia */
 function paint(now, dt) {
   const live = sounding();
   if (!live.length && lastEnd && now - lastEnd > 5000) resetMood();   /* tras un silencio largo, melodia nueva */
   judge(now);
-  const choice = $("colorMode").value;
-  const kind = colorKind();
   const root = document.documentElement;       /* los botones seleccionados se tiñen con la paleta que suena */
-  const tint = choice === "auto" ? mood.kind || "nada" : kind || "nada";   /* gris mientras no suena nada */
+  const tint = mood.kind || "nada";            /* gris mientras no suena nada */
   if (root.dataset.mood !== tint) root.dataset.mood = tint;
-  if (live.length) $("rMood").textContent = choice === "off" ? "sin color" : !mood.kind && choice === "auto" ? "escuchando…" : cap(kind) + (choice === "auto" ? " · " + cap(mood.key.replace("♯", "#").replace("♭", "b")) : "");
+  if (live.length) $("rMood").textContent = !mood.kind ? "escuchando…" : cap(mood.kind) + " · " + cap(mood.key.replace("♯", "#").replace("♭", "b"));
 }
 
 /* una sola melodia */
@@ -279,15 +276,8 @@ function startNote(midi, rms, now) {
 }
 function endNote(now) {
   if (!current) return;
-  if (current.tentative) discard(current); else finish(current, now);
+  finish(current, now);
   current = null;
-}
-/* quita una nota provisional que no era una nota (como si no hubiera aparecido) */
-function discard(o) {
-  const i = notes.indexOf(o); if (i >= 0) notes.splice(i, 1);
-  const j = mood.notes.indexOf(o); if (j >= 0) mood.notes.splice(j, 1);
-  cursor = o.cursorBefore;
-  sceneVersion++;
 }
 function updateNote(rms, now, dt) {
   if (!current) return;
@@ -303,7 +293,7 @@ function startVoice(midi, rms, now) {
   const others = sounding();
   if (column && now - column.t < 130) o.x = column.x;
   else {
-    if (others.length && column) o.x = column.x + Math.max(584 * POLY_SCALE + GAP, (now - column.t) / 1000 * +$("speed").value);
+    if (others.length && column) o.x = column.x + Math.max(584 * POLY_SCALE + GAP, (now - column.t) / 1000 * SPEED);
     else o.x = cursor + silenceGap(now);
     column = {x: o.x, t: now};
   }
@@ -331,7 +321,7 @@ function attack(buf, rate, dt) {
     let sum = 0;
     for (let i = end - size; i < end; i++) sum += buf[i] * buf[i];
     const e = Math.sqrt(sum / size);
-    if (env.low < env.peak * 0.4 && e > env.low * 1.8 && e > env.peak * 0.55 && env.blocks > 20) { hit = true; env.peak = e; env.low = e; env.blocks = 0; }
+    if (env.low < env.peak * 0.25 && e > env.low * 1.8 && e > env.peak * 0.55 && env.blocks > 20) { hit = true; env.peak = e; env.low = e; env.blocks = 0; }
     env.blocks++;
     env.low = Math.min(env.low, e);
     if (e > env.peak) { env.peak = e; env.low = e; } else env.peak *= 0.997;
@@ -353,9 +343,9 @@ function listenMany(found, rms, now, dt, struck) {
     const quiet = now - v.last;
     if (!v.note && quiet > (prof.quick ? 90 : 40)) { voices.delete(midi); continue; }
     if (v.note && quiet > 170) { finish(v.note, v.last); voices.delete(midi); continue; }
-    if (!v.note && v.count >= prof.hold + (prof.quick ? 0 : 2) && steady(v.pitches, now)) {
+    const beside = [...voices].some(([m, u]) => u.note && Math.abs(m - midi) === 1);
+    if (!v.note && v.count >= (beside ? 14 : prof.hold + (prof.quick ? 0 : 2))) {
       v.note = startVoice(midi, rms * (0.45 + 0.55 * v.share), now);
-      v.note.t0 = now - delay();
     }
     if (v.note && !quiet) { v.note.hz = v.freq; refresh(v.note, level * (0.55 + 0.45 * v.share), now, dt); }
   }
@@ -451,9 +441,9 @@ function pickNotes(mag, rate) {
    Cada tecla o cuerda empieza con un golpe. Solo entonces se crea una nota, mirando lo que ha APARECIDO
    respecto a justo antes del golpe: asi no salen notas de mas por armonicos o por las que aun resuenan,
    y una nota repetida vuelve a contar. La nota dura mientras su frecuencia siga sonando. */
-const KEYS = {wait: 130, gap: 110, rise: 2, floor: 8, fresh: 0.35, hold: 0.22, again: 0.85};
-const keys = {prev: null, hist: [], last: -1e9, pending: [], armed: true, tune: [], done: null, midi: null, quiet: 0};
-function keysReset() { keys.prev = null; keys.hist = []; keys.last = -1e9; keys.pending = []; keys.armed = true; keys.tune = []; keys.done = null; keys.midi = null; keys.quiet = 0; }
+const KEYS = {wait: 80, gap: 110, rise: 2, floor: 8, fresh: 0.35, hold: 0.22, again: 0.85};
+const keys = {prev: null, hist: [], last: -1e9, pending: [], armed: true, levels: [], tune: [], done: null, midi: null, quiet: 0};
+function keysReset() { keys.prev = null; keys.hist = []; keys.last = -1e9; keys.pending = []; keys.armed = true; keys.levels = []; keys.tune = []; keys.done = null; keys.midi = null; keys.quiet = 0; }
 const around = (mag, f, rate) => { const k = Math.round(f * 8192 / rate); let m = 0; for (let j = k - 1; j <= k + 1; j++) m = Math.max(m, mag[j] || 0); return m; };
 /* La altura de la nota recien tocada se mide ademas sobre la onda (YIN), que no se confunde con los armonicos:
    sin esto un do podia leerse como su quinta (sol) si el sonido tenia la fundamental floja. Solo vale si
@@ -502,9 +492,11 @@ function listenKeys(buf, rate, rms, now, dt) {
   const over = flux > usual * KEYS.rise + KEYS.floor;
   if (over && keys.armed && rms > gate() && now - keys.last > KEYS.gap) {
     keys.last = now; keys.armed = false;
-    keys.pending.push({t: now, before: spectrum(buf, rate, 8192)});
+    const low = Math.min(rms, ...keys.levels.filter(l => now - l.t < 120).map(l => l.rms));
+    keys.pending.push({t: now, before: spectrum(buf, rate, 8192), struck: rms > low * 1.6});
   }
   if (!over) keys.armed = true;
+  keys.levels.push({t: now, rms}); if (keys.levels.length > 20) keys.levels.shift();
 
   const sounding_ = [...voices.values()].some(v => v.note);
   tuner(buf, rate, rms, now, sounding_ || keys.pending.length > 0);
@@ -516,6 +508,7 @@ function listenKeys(buf, rate, rms, now, dt) {
     let found = withPitch(pickNotes(diff.slice(), rate).filter(f => f.share >= KEYS.fresh), diff, buf, rate);
     if (mode === "one") found = found.slice(0, 1);
     for (const f of found) {
+      if (!p.struck && [...voices].some(([m, v]) => v.note && Math.abs(m - f.midi) === 1)) continue;   /* vibrato */
       /* la misma nota otra vez solo cuenta si de verdad ha vuelto a sonar: soltar la tecla tambien hace ruido */
       if (f.midi === keys.midi) {
         let now_ = 0, had = 0;
@@ -592,59 +585,41 @@ function detectPitch(buf, rate) {
   return rate / (best + (den ? (a - c) / (2 * den) : 0));
 }
 
-/* una nota musical se mantiene en su altura; el habla sube y baja sin parar */
-/* con varias notas se pide mas tiempo: la voz hablada tiene muchos armonicos */
-const SPEECH = {one:  {normal: {ms: 110, range: 0.55, off: 0.4}, strict: {ms: 190, range: 0.4, off: 0.3}, max: {ms: 380, range: 0.3, off: 0.3}},
-                many: {normal: {ms: 230, range: 0.3, off: 0.3}, strict: {ms: 290, range: 0.25, off: 0.3}, max: {ms: 420, range: 0.22, off: 0.3}}};
-const speechRule = () => SPEECH[mode][$("speech").value] || null;
-function steady(list, now, scale = 1) {
-  const f = speechRule();
-  if (!f) return true;
-  const ms = f.ms * scale * (prof.k || 1) * (prof.quick && mode === "many" ? 0.4 : 1);   /* piano y guitarra: el ataque es claro, se confirma antes */
-  const win = list.filter(p => now - p.t <= ms + 25);
-  if (!win.length || now - win[0].t < ms) return false;
-  let lo = 1e9, hi = -1e9, sum = 0;
-  for (const p of win) { lo = Math.min(lo, p.st); hi = Math.max(hi, p.st); sum += p.st; }
-  const vib = prof === PROFILES.voz || prof === PROFILES.violin ? 2 : 1;   /* vibrato */
-  const mean = sum / win.length;
-  return hi - lo <= f.range * vib && Math.abs(mean - Math.round(mean)) <= f.off;
-}
-const delay = () => speechRule() ? speechRule().ms : 0;
-
 /* decide cuando empieza, cambia o termina una nota */
 const heard = {midi: null, count: 0, silentSince: 0, recent: [], peak: 0, again: 0};
 function listen(freq, rms, now, dt) {
   const st = freq && rms > gate() ? 69 + 12 * Math.log2(freq / 440) : null;
-  const midi = st === null ? null : Math.round(st);
-  heard.pitches = (heard.pitches || []).filter(p => now - p.t < 550);
-  if (st === null) heard.pitches = []; else heard.pitches.push({t: now, st});
-  if (midi === null) {
+  if (st === null) {
     if (!heard.silentSince) heard.silentSince = now;
-    if (current && now - heard.silentSince > 130) { endNote(heard.silentSince); heard.midi = null; heard.count = 0; }
+    if (current && now - heard.silentSince > 200) { endNote(heard.silentSince); heard.midi = null; heard.count = 0; heard.recent = []; }
     return;
   }
+  /* tras un hueco corto vuelve a entrar con fuerza: es otra pulsacion, no la misma nota que se apaga */
+  if (current && heard.silentSince && now - heard.silentSince > 60 && rms > heard.peak * 0.35) { endNote(heard.silentSince); heard.midi = null; heard.count = 0; heard.recent = []; }
   heard.silentSince = 0;
-  heard.count = midi === heard.midi ? heard.count + 1 : 1;
-  heard.midi = midi;
-  /* la misma nota repetida: la intensidad cae bastante y vuelve a subir */
-  heard.recent = heard.recent.filter(s => now - s.t < 150);
+  heard.recent = heard.recent.filter(s => now - s.t < 210);
+  const before = heard.recent.filter(s => now - s.t >= 15 && now - s.t < 50).pop();   /* volumen de hace un instante */
   const dip = heard.recent.reduce((m, s) => Math.min(m, s.rms), rms);
-  if (!current || midi !== current.midi) heard.again = 0;
-  else if (!heard.again && now - current.t0 > 250 && dip < heard.peak * 0.45 && rms > dip * 2) heard.again = now;
-  /* se espera un momento por si en realidad esta entrando otra nota */
-  const again = heard.again && now - heard.again > 80;
-  heard.recent.push({t: now, rms});
-  const full = steady(heard.pitches, now);
-  if (current && current.tentative && midi === current.midi && full) { current.tentative = false; current.t0 = Math.min(current.t0, current.created - delay() + 50); }
-  /* una nota provisional que no llega a confirmarse (habla, vibrato fuerte) se retira */
-  if (current && current.tentative && now - current.created > 450) { discard(current); current = null; heard.mute = now + 500; heard.midi = null; heard.count = 0; return; }
-  const quick = steady(heard.pitches, now, 0.5);       /* basta con medio tiempo para que aparezca; el resto confirma */
-  const fresh = heard.count >= (current && !current.tentative ? prof.hold + 1 : prof.hold) && (!current || midi !== current.midi) && !(heard.mute > now);
-  if (fresh && quick || again) {
+  const rise = before ? rms / before.rms : 1;                                        /* un golpe sube de repente */
+  heard.recent.push({t: now, rms, st});
+  let midi = Math.round(st);
+  /* vibrato: la altura oscila alrededor de la nota. Para saltar a la nota vecina tiene que moverse la media */
+  if (current ? Math.abs(midi - current.midi) === 1 : heard.recent.length > 3) {
+    const near = heard.recent.filter(s => Math.abs(s.st - st) < 2);
+    midi = Math.round(near.reduce((a, s) => a + s.st, 0) / near.length);
+  }
+  if (midi === heard.midi) heard.count++; else { heard.midi = midi; heard.count = 1; heard.since = now; }
+  /* la misma nota repetida: el volumen cae bastante y vuelve a entrar de golpe */
+  if (current && midi === current.midi && dip < heard.peak * 0.3) heard.dipped = now;
+  const again = current && midi === current.midi && now - current.t0 > 250 && now - (heard.dipped || -1e9) < 150 && rise > 2.2;
+  /* una octava o una quinta por encima sin golpe nuevo suele ser un armonico de la nota que sigue sonando */
+  const harmonic = current && [12, 19, 24].includes(Math.abs(midi - current.midi)) && rise < 1.6;
+  const fresh = heard.count >= 3 && now - heard.since >= (harmonic ? 250 : 40) && (!current || midi !== current.midi);
+  if (fresh || again) {
     startNote(midi, rms, now);
-    if (!again) { current.t0 = now - (full ? delay() : 50); current.tentative = !full && !!speechRule(); }
-    heard.peak = rms; heard.recent = []; heard.again = 0;
-  } else if (current && midi === current.midi) { heard.peak = Math.max(heard.peak, rms); updateNote(rms, now, dt); }
+    current.t0 = again ? now : heard.since;
+    heard.peak = rms; heard.recent = [{t: now, rms, st}]; heard.dipped = 0;
+  } else if (current) { heard.peak = Math.max(heard.peak * 0.995, rms); updateNote(rms, now, dt); }
 }
 
 /* ---------- audio ---------- */
@@ -662,8 +637,8 @@ function setup() {
   lowCut2 = ctx.createBiquadFilter(); lowCut2.type = "highpass";
   highCut2 = ctx.createBiquadFilter(); highCut2.type = "lowpass";
   lowCut.connect(lowCut2); lowCut2.connect(highCut); highCut.connect(highCut2); highCut2.connect(analyser);   /* dos etapas: corta mas fuerte lo que queda fuera del instrumento */
-  const tap = ctx.createGain();            /* todo lo que entra pasa por aqui: se analiza y se graba */
-  tap.connect(lowCut); tap.connect(recInput());
+  const tap = ctx.createGain();            /* todo lo que entra pasa por aqui antes de analizarse */
+  tap.connect(lowCut);
   input = tap;
   tuneFilters();
   env.peak = 0; env.low = 1; env.blocks = 0;
@@ -675,12 +650,12 @@ function stopAll() {
   cleanup.splice(0).forEach(f => { try { f(); } catch (e) {} });
   endAll(performance.now());
   document.querySelectorAll(".on").forEach(b => b.classList.remove("on"));
-  if (rec.mr && rec.mr.state === "recording") rec.mr.pause();     /* los silencios entre fuentes no se graban */
 }
+let take = 0;                 /* cada vez que se vuelve a escuchar empieza un tramo: las pausas no cuentan en la duracion */
 function go(button, message) {
+  take++;
   running = true; lastT = performance.now(); lastEnd = 0; lastOnset = 0;
   resetMood();
-  recStart();
   button.classList.add("on");
   $("msg").textContent = message;
 }
@@ -795,35 +770,6 @@ $("demo").onclick = () => {
   cleanup.push(() => { osc.onended = null; osc.stop(); out.disconnect(); amp.disconnect(); });
   go($("demo"), "Melodía de prueba: sube la escala, cambia de volumen e incluye sostenidos.");
 };
-/* prueba visual sin microfono: [nota MIDI, duracion s, volumen, silencio despues]
-   muestra notas seguidas y separadas (uniones) y fuertes y flojas (opacidad) */
-const VISUAL = [[60,.5,.6,0],[64,.5,.6,0],[67,.5,.45,.03],            /* seguidas y fuertes */
-                [72,.5,.2,.5],[71,.5,.1,.6],                          /* con pausas y cada vez mas flojas */
-                [69,.5,.04,1.3],[65,.5,.04,1.4],                      /* muy separadas y muy flojas */
-                [62,.5,.12,.02],[64,.5,.25,.02],[67,.5,.45,.02],[72,1.6,.65,.3],  /* crece */
-                [69,.6,.5,.05],[65,.6,.35,.7],[60,1.8,.6,.4]];
-$("visual").onclick = () => {
-  if (prof !== PROFILES.general) setInstrument("general");
-  setMode("one");
-  stopAll(); $("clear").onclick(); setup();
-  const mine = session, osc = ctx.createOscillator(), amp = ctx.createGain(), out = ctx.createGain();
-  osc.type = "triangle"; amp.gain.value = 0; out.gain.value = 0.4;
-  osc.connect(amp); amp.connect(input); amp.connect(out); out.connect(ctx.destination);
-  let t = ctx.currentTime + 0.15;
-  for (const [midi, dur, vol, rest] of VISUAL) {
-    osc.frequency.setValueAtTime(freqOf(midi), t);
-    amp.gain.setValueAtTime(0, t);
-    amp.gain.linearRampToValueAtTime(vol, t + 0.03);
-    amp.gain.setValueAtTime(vol, t + dur - 0.04);
-    amp.gain.linearRampToValueAtTime(0, t + dur);
-    t += dur + rest;
-  }
-  osc.onended = () => { if (mine === session) { stopAll(); $("msg").textContent = "Fin de la prueba visual."; } };
-  osc.start(); osc.stop(t + 0.3);
-  cleanup.push(() => { osc.onended = null; osc.stop(); out.disconnect(); amp.disconnect(); });
-  go($("visual"), "Prueba visual: primero seguidas y fuertes, luego separadas y flojas, y al final crece.");
-};
-
 /* [nota MIDI, duracion s] */
 const MOODS = {
   Alegre: [[60,.3],[64,.3],[67,.3],[72,.5],[67,.3],[64,.3],[65,.3],[69,.3],[72,.3],[71,.3],[67,.3],[74,.3],[72,.9],[67,.3],[64,.3],[60,1]],
@@ -853,151 +799,19 @@ function playMood(name) {
   go($("p" + name), "Melodía de prueba " + name.toLowerCase() + ".");
 }
 for (const name of Object.keys(MOODS)) $("p" + name).onclick = () => playMood(name);
-$("stop").onclick = () => { stopAll(); $("msg").textContent = "Parado."; };
-$("clear").onclick = () => { recReset(); resetMood(); notes = []; current = null; voices.clear(); column = null; cursor = 120; camera = 0; camGoal = 0; lastEnd = 0; heard.midi = null; heard.count = 0; $("hint").style.display = ""; };
-
-/* ---------- guardar melodia: audio + imagen de los glifos ----------
-   Se graba todo lo que suena desde el ultimo «Borrar» (solo mientras hay una fuente activa).
-   «Guardar melodía» descarga el audio y un PNG con todos los glifos y sus uniones, como se ven en pantalla. */
-const rec = {dest: null, mr: null, chunks: [], type: ""};
-function recInput() {
-  if (!rec.dest || rec.dest.context !== ctx) rec.dest = ctx.createMediaStreamDestination();
-  return rec.dest;
-}
-function recStart() {
-  if (!window.MediaRecorder || !rec.dest) return;
-  if (rec.mr && rec.mr.state === "paused") { rec.mr.resume(); return; }
-  if (rec.mr && rec.mr.state === "recording") return;
-  const type = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t)) || "";
-  const mr = new MediaRecorder(rec.dest.stream, type ? {mimeType: type} : {});
-  rec.chunks = []; rec.type = mr.mimeType || type || "audio/webm";
-  mr.ondataavailable = e => { if (e.data && e.data.size && rec.mr === mr) rec.chunks.push(e.data); };
-  mr.start(500);
-  rec.mr = mr;
-}
-function recReset() {
-  if (rec.mr) { const mr = rec.mr; rec.mr = null; try { mr.stop(); } catch (e) {} }
-  rec.chunks = [];
-  if (running) recStart();                  /* si algo sigue sonando, se empieza a grabar de nuevo */
-}
-function recAudio() {                       /* recoge lo grabado hasta ahora sin cortar la grabacion */
-  return new Promise(done => {
-    const mr = rec.mr;
-    if (!mr || mr.state === "inactive") return done(rec.chunks.length ? new Blob(rec.chunks, {type: rec.type}) : null);
-    const take = () => done(new Blob(rec.chunks, {type: rec.type}));
-    mr.addEventListener("dataavailable", () => setTimeout(take, 0), {once: true});
-    mr.requestData();
-  });
-}
-/* imagen con todos los glifos: se dibuja a mas resolucion y el filtro de lava se escala igual,
-   para que las notas se fundan como en la pantalla */
-function melodyImage(part) {
-  const x0 = Math.min(...part.map(o => o.x)), x1 = Math.max(...part.map(right));
-  const y0 = Math.min(...part.map(o => o.y + o.top * o.s)), y1 = Math.max(...part.map(o => o.y + o.bot * o.s));
-  const pad = 160, screenScale = isVertical() ? cv.clientWidth / BAND : (cv.clientHeight || 554) / WORLD_H;
-  /* 0,6 px por unidad en cualquier pantalla: un fragmento nunca pasa de unos 5000 px de ancho */
-  const S = Math.min(0.6, 5400 / (x1 - x0 + 2 * pad)) / Math.min(2, window.devicePixelRatio || 1);
-  const keep = {w: cv.style.width, h: cv.style.height, camera, camGoal};
-  only = new Set(part); drawnKey = "";
-  cv.style.width = Math.round((x1 - x0 + 2 * pad) * S) + "px"; cv.style.height = Math.round(WORLD_H * S) + "px";
-  exporting = true; camera = x0 - pad; draw(0);
-  const k = cv.width / cv.clientWidth * S, ratio = k / screenScale;
-  const lava = document.getElementById("lava"), f = lava.cloneNode(true);
-  f.id = "lavaSave";
-  f.querySelectorAll("feGaussianBlur").forEach(e => e.setAttribute("stdDeviation", parseFloat(e.getAttribute("stdDeviation")) * ratio));
-  f.querySelectorAll("feMorphology").forEach(e => e.setAttribute("radius", parseFloat(e.getAttribute("radius")) * ratio));
-  f.querySelectorAll("feImage").forEach(e => { e.setAttribute("width", 256 * ratio); e.setAttribute("height", 256 * ratio); });   /* el grano crece con la imagen */
-  f.querySelectorAll("feTurbulence").forEach(e => e.setAttribute("baseFrequency", parseFloat(e.getAttribute("baseFrequency")) / ratio));
-  lava.parentNode.appendChild(f);
-  const full = document.createElement("canvas"); full.width = cv.width; full.height = cv.height;
-  const fx = full.getContext("2d");
-  fx.filter = "url(#lavaSave)"; fx.drawImage(cv, 0, 0); fx.filter = "none";
-  f.remove();
-  exporting = false; only = null; drawnKey = "";
-  cv.style.width = keep.w; cv.style.height = keep.h; camera = keep.camera; camGoal = keep.camGoal; draw(0);
-  const m = 120 * k, sy = Math.max(0, y0 * k - m), sh = Math.min(full.height - sy, (y1 - y0) * k + 2 * m);
-  const out = document.createElement("canvas"); out.width = full.width; out.height = Math.round(sh);
-  const ox = out.getContext("2d");
-  ox.fillStyle = "#d9d9d9"; ox.fillRect(0, 0, out.width, out.height);
-  ox.drawImage(full, 0, sy, full.width, sh, 0, 0, full.width, sh);
-  return new Promise(done => out.toBlob(done, "image/png"));
-}
+$("stop").onclick = () => { stopAll(); $("msg").textContent = "En pausa. Cuando la melodía haya acabado, pulsa «Terminar»."; };
+$("done").onclick = () => {
+  stopAll();
+  if (notes.length < 3) { $("msg").textContent = "Para crear el póster hacen falta al menos tres notas."; return; }
+  $("msg").textContent = "";
+  Poster.open(notes.slice());
+};
+$("clear").onclick = () => { resetMood(); notes = []; current = null; voices.clear(); column = null; cursor = 120; camera = 0; camGoal = 0; lastEnd = 0; heard.midi = null; heard.count = 0; $("hint").style.display = ""; };
 function download(blob, name) {
   const a = document.createElement("a"), url = URL.createObjectURL(blob);
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
-/* la melodia se parte en fragmentos: se corta en las pausas largas y, si no hay ninguna, antes de que la
-   imagen sea demasiado ancha (entonces por la pausa mayor de la segunda mitad) */
-const CUT = {pause: 1500, notes: 4, width: 8000};     /* ms de silencio, notas minimas y ancho maximo */
-function fragments(list) {
-  const parts = [];
-  let part = [], gaps = [], end = 0;                   /* gaps[i] = silencio antes de part[i] */
-  for (const o of list) {
-    const gap = part.length ? Math.max(0, o.t0 - end) : 0;
-    if (part.length >= CUT.notes && gap >= CUT.pause) { parts.push(part); part = []; gaps = []; }
-    else if (part.length > 1 && right(o) - part[0].x > CUT.width) {
-      let at = part.length;
-      for (let k = Math.ceil(part.length / 2); k < part.length; k++) if (gaps[k] > 120 && (at === part.length || gaps[k] > gaps[at])) at = k;
-      parts.push(part.slice(0, at)); part = part.slice(at); gaps = gaps.slice(at);
-    }
-    gaps.push(gap); part.push(o);
-    end = Math.max(end, o.end || performance.now());
-  }
-  if (part.length) parts.push(part);
-  return parts;
-}
-/* varios archivos en un solo ZIP (sin comprimir): los navegadores bloquean las descargas seguidas */
-const CRC = Array.from({length: 256}, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
-async function zip(files) {
-  const out = [], index = [];
-  let at = 0;
-  for (const [name, blob] of files) {
-    const data = new Uint8Array(await blob.arrayBuffer()), id = new TextEncoder().encode(name);
-    let c = 0xffffffff;
-    for (let i = 0; i < data.length; i++) c = CRC[(c ^ data[i]) & 255] ^ (c >>> 8);
-    c = (c ^ 0xffffffff) >>> 0;
-    const head = new DataView(new ArrayBuffer(30)), entry = new DataView(new ArrayBuffer(46));
-    head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true); head.setUint16(12, 33, true);
-    head.setUint32(14, c, true); head.setUint32(18, data.length, true); head.setUint32(22, data.length, true); head.setUint16(26, id.length, true);
-    entry.setUint32(0, 0x02014b50, true); entry.setUint16(4, 20, true); entry.setUint16(6, 20, true); entry.setUint16(14, 33, true);
-    entry.setUint32(16, c, true); entry.setUint32(20, data.length, true); entry.setUint32(24, data.length, true); entry.setUint16(28, id.length, true);
-    entry.setUint32(42, at, true);
-    out.push(head.buffer, id, data); index.push(entry.buffer, id);
-    at += 30 + id.length + data.length;
-  }
-  const size = index.reduce((s, b) => s + b.byteLength, 0), tail = new DataView(new ArrayBuffer(22));
-  tail.setUint32(0, 0x06054b50, true); tail.setUint16(8, files.length, true); tail.setUint16(10, files.length, true);
-  tail.setUint32(12, size, true); tail.setUint32(16, at, true);
-  return new Blob([...out, ...index, tail.buffer], {type: "application/zip"});
-}
-let saving = false;
-$("save").onclick = async () => {
-  if (saving) return;
-  if (!notes.length && !rec.chunks.length) { $("msg").textContent = "Todavía no hay nada que guardar: haz sonar algo primero."; return; }
-  saving = true;
-  try {
-    const d = new Date(), two = n => String(n).padStart(2, "0");
-    const name = "meloglosia_" + d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + "_" + two(d.getHours()) + "-" + two(d.getMinutes()) + "-" + two(d.getSeconds());
-    const audio = await recAudio(), parts = fragments(notes.slice()), files = [];
-    const ext = /ogg/.test(rec.type) ? "ogg" : /mp4/.test(rec.type) ? "m4a" : "webm";
-    let lost = 0;
-    for (let i = 0; i < parts.length; i++) {
-      $("msg").textContent = "Preparando imagen " + (i + 1) + " de " + parts.length + "…";
-      await new Promise(done => setTimeout(done, 0));
-      const image = await melodyImage(parts[i]);
-      if (image) files.push([name + (parts.length > 1 ? "_" + two(i + 1) : "") + "_glifos.png", image]); else lost++;
-    }
-    if (audio && audio.size) files.push([name + "_audio." + ext, audio]);
-    if (!files.length) throw new Error("vacio");
-    if (parts.length > 1) download(await zip(files), name + ".zip");
-    else files.forEach(([file, blob], i) => setTimeout(() => download(blob, file), i * 300));
-    $("msg").textContent = (parts.length > 1 ? "Guardado en un ZIP: " + (parts.length - lost) + " imágenes" + (audio && audio.size ? " y el audio" : "") : "Guardado")
-      + " (" + name + ")." + (lost ? " No se pudieron crear " + lost + " imágenes." : "");
-  } catch (e) {
-    $("msg").textContent = "No se ha podido guardar la melodía (" + e.message + ").";
-  } finally { saving = false; }
-};
 
 /* ---------- dibujo ---------- */
 const LINK = {close: 0.05, far: 1.5, waist: 0.38, thin: 0.03, cut: 3, inset: 40};   /* segundos y proporciones */
@@ -1061,16 +875,16 @@ function draw(dt) {
   const live = sounding(), head = live.length ? Math.max(...live.map(right)) : cursor;
   const target = Math.max(0, head - view * 0.82);
   camGoal = Math.max(camGoal, target);                 /* la camara solo avanza: no vuelve atras cuando una forma cambia de ancho */
-  camera += (camGoal - camera) * (1 - Math.exp(-dt / 0.18));
+  camera += (camGoal - camera) * (1 - Math.exp(-dt / 0.08));
   /* si no suena nada y la escena no ha cambiado, no se repinta: el efecto de lava es lo que mas pesa */
-  const sig = [w, h, dpr, $("links").checked, notes.length, sceneVersion, camera.toFixed(2), notes.reduce((s, o) => s + o.x + o.y + o.s * 1000 + o.seed + (o.kind ? o.kind.length : 0), 0)].join("|");
+  const sig = [w, h, dpr, notes.length, sceneVersion, camera.toFixed(2), notes.reduce((s, o) => s + o.x + o.y + o.s * 1000 + o.seed + (o.kind ? o.kind.length : 0), 0)].join("|");
   if (!live.length && sig === drawnKey) return;
   drawnKey = sig;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, cv.width, cv.height);
   for (const o of notes) {
     if (right(o) < camera - 100 || o.x > camera + view + 100 || (only && !only.has(o))) continue;
-    if ($("links").checked && o.prev && (!only || only.has(o.prev))) {
+    if (o.prev && (!only || only.has(o.prev))) {
       g.setTransform(...(vert ? [0, scale * dpr, -scale * dpr, 0, cx0 * dpr, -camera * scale * dpr] : [scale * dpr, 0, 0, scale * dpr, -camera * scale * dpr, 0]));
       link(o.prev, o);
     }
